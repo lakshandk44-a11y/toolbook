@@ -47,6 +47,8 @@ async function scan(f){
   f.value='';
 }
 function drop(){if(!confirm('මේ photo එක අයින් කරන්නද?'))return;Q=Q.filter(x=>x!==cur.q);keep();bar();$('o').innerHTML=''}
+const ago=n=>new Date(Date.now()-n*864e5).toLocaleDateString('en-CA');
+function day(n){cur.date=ago(n);cur.dateWarn=false;draw()}
 function retry(i){Q[i].state='wait';bar();work()}
 async function work(){
   if(working>=2)return;working++;
@@ -55,7 +57,7 @@ async function work(){
     item.state='busy';
     try{const r=await fetch('/api/scan',{method:'POST',headers:{'X-Pin':pin},body:JSON.stringify({image:item.img.split(',')[1]})}),j=await r.json();
       if(!r.ok)throw new Error(j.error);
-      item.data={mr:j.mr,date:j.date,deduct:j.deduct,backup:j.backup,rows:(j.rows||[]).map(x=>{const a=x.matches||[],ok=x.sure&&a.length&&!j.backup;
+      item.data={mr:j.mr,date:j.date,dateWarn:j.dateWarn,deduct:j.deduct,backup:j.backup,rows:(j.rows||[]).map(x=>{const a=x.matches||[],ok=x.sure&&a.length&&!j.backup;
         return{written:x.written,qty:x.qty,unit:x.unit,cost:x.cost,officer:j.officer,no:a[0]?.[0]||'',desc:a[0]?.[1]||'',alt:a,unsure:!ok}})};
       item.state='ready';keep();if(!$('o').innerHTML&&$('cam').hidden)openQ(Q.indexOf(item))}
     catch(e){item.state='fail';$('msg').textContent=e.message;setTimeout(()=>{if(item.state=='fail'){item.state='wait';bar();work()}},60000)}
@@ -69,7 +71,8 @@ async function edit(d){if(!await loadM())return;cur=d;draw()}
 function draw(){
   const f=(i,k,l,x='')=>`<input placeholder="${l}" value="${esc(cur.rows[i][k])}" ${x} onchange="set(${i},'${k}',this.value)">`;
   $('o').innerHTML=(cur.q?.img?`<img src="${cur.q.img}" style="width:100%;border-radius:16px">`:'')+(cur.q?'<button onclick="drop()">🗑 මේ photo එක අයින්</button>':'')+(cur.backup?'<div class="card warn">Backup AI එකෙන් කියවුවේ. හැම row එකක්ම බලන්න</div>':'')+(cur.deduct?'<div class="card warn">⚠ මේ MR එකේ <b>Deduct</b> ටික් කරලා</div>':'')+`<input id="mr" inputmode="numeric" placeholder="MR number" value="${esc(cur.mr)}" onchange="cur.mr=this.value">`+
-  `<small>MR කොළයේ date එක (මේ date එකේ sheet එකට වැටෙනවා)</small><input type="date" value="${esc(cur.date)}" onchange="cur.date=this.value">`+
+  `<small>MR කොළයේ date එක (මේ date එකේ sheet එකට වැටෙනවා)</small><input type="date" value="${esc(cur.date)}" min="2026-01-01" onchange="cur.date=this.value;cur.dateWarn=false;draw()">`+
+  (cur.dateWarn?'<div class="card warn">⚠ Date එක බලන්න</div>':'')+['අද','ඊයේ','පෙරේදා'].map((t,n)=>`<button onclick="day(${n})">${t}</button>`).join(' ')+
   cur.rows.map((r,i)=>`<div class="card ${r.unsure?'warn':''}">${r.written?`<small>ලියලා: ${esc(r.written)} ${esc(r.unit)}</small>`:''}
   ${f(i,'desc','Item නම ගහලා Enter','list="dl"')}<small>${esc(r.no)||'Item No. නැහැ'}</small>
   ${(r.alt||[]).length>1?'<div>'+r.alt.map((a,n)=>`<button onclick="pick(${i},${n})">${esc(a[1])}</button>`).join(' ')+'</div>':''}
@@ -89,7 +92,7 @@ async function save(force){
   if(rows.some(r=>!r.desc||!(Number(r.qty)>0)))return alert('හැම row එකකම item නමක් සහ හරි Qty එකක් ඕන');
   if(!cur.date)return alert('MR date එක දාන්න');
   const now=new Date().toLocaleDateString('en-CA');
-  if(!force&&(cur.date>now||cur.date.slice(0,7)!=now.slice(0,7))&&!confirm('Date එක '+cur.date+' . හරිද?'))return;
+  if(!force&&(cur.date>now||cur.date<ago(3))&&!confirm('Date එක '+cur.date+' . හරිද?'))return;
   const bad=rows.filter(r=>r.unsure||!r.no||!/^\d\d-\d\d-\d\d-\d\d$/.test(r.cost||'')).length;
   if(!force&&bad&&!confirm(bad+' row වල සැක/හිස් තැන් තියෙනවා. එහෙමම Save කරන්නද?'))return;
   $('o').style.opacity=.4;const j=await api('/api/save',{id:cur.id,mr:cur.mr,date:cur.date,rows,force});$('o').style.opacity=1;if(!j)return;

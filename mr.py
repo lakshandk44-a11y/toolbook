@@ -61,7 +61,7 @@ def call(provider, model, key, prompt, image):
                 {'type': 'image_url', 'image_url': {'url': 'data:image/jpeg;base64,' + image}}]}]}
         if provider == 'groq': body.update(response_format={'type': 'json_object'}, reasoning_format='hidden')
     head.update({'Content-Type': 'application/json', 'User-Agent': 'mr-scan/1.0'})
-    with urllib.request.urlopen(urllib.request.Request(url, json.dumps(body).encode(), head), timeout=30) as r:
+    with urllib.request.urlopen(urllib.request.Request(url, json.dumps(body).encode(), head), timeout=20) as r:
         out = json.load(r)
     text = (''.join(p.get('text', '') for p in out['candidates'][0]['content']['parts'])
             if provider == 'gemini' else out['choices'][0]['message']['content'])
@@ -81,10 +81,25 @@ def match(written, items):
         if score >= .5: scored.append((-score, i))
     return [items[i] for _, i in sorted(scored)[:5]]
 
+def fix_date(text, today=None):
+    today = today or datetime.datetime.now(TZ).date()
+    try: y, mon, day = map(int, text.split('-'))
+    except ValueError: return '', True
+    changed = False
+    if y < 2026:
+        # "24/12/26" read backwards gives 2024-12-26
+        if day == today.year % 100: day = y % 100
+        y, changed = today.year, True
+    try:
+        d = datetime.date(y, mon, day)
+        if d > today and changed and y > 2026: d = d.replace(year=y - 1)
+    except ValueError: return '', True
+    return d.isoformat(), changed or not 0 <= (today - d).days <= 3
+
 def scan(image):
     m = master()
     base = f'''Read this handwritten Material Requisition (the photo may be rotated).
-Return JSON: {{"mr":"printed number","date":"MR Date as YYYY-MM-DD (written yy/mm/dd or yyyy/mm/dd), empty if unreadable",
+Return JSON: {{"mr":"printed number","date":"MR Date as YYYY-MM-DD, empty if unreadable. It is written dd/mm/yy (24/12/26 = 2026-12-24) or yyyy/mm/dd. Today is {datetime.datetime.now(TZ):%Y-%m-%d}; MRs are only a few days old",
 "officer":"Requested by name","deduct":false,"rows":[{{"written":"description as written","qty":"Req. quantity","unit":"",
 "cost":"cost code NN-NN-NN-NN","matches":[],"sure":true}}]}}
 Never guess: use "" for anything unreadable. A brace or one cost code spanning rows applies to each of those rows.
@@ -97,8 +112,8 @@ ITEMS (index|description):
 ''' + '\n'.join(f'{i}|{d}' for i, (n, d) in enumerate(m['items']))
     have = keys()
     if not have: raise ValueError('AI key එකක් නැහැ (~/mr-keys.env)')
-    plan = [(p, model, k) for p, model in (('gemini', MODEL), ('gemini', 'gemini-3.5-flash-lite'),
-            ('groq', 'qwen/qwen3.8-27b'), ('openrouter', 'google/gemma-4-31b-it:free'))
+    plan = [(p, model, k) for p, model in (('gemini', MODEL), ('groq', 'qwen/qwen3.8-27b'),
+            ('gemini', 'gemini-3.5-flash-lite'), ('openrouter', 'google/gemma-4-31b-it:free'))
             for kp, k in have if kp == p]
     for step in plan:
         if cool.get(step, 0) > time.time(): continue
@@ -119,6 +134,7 @@ ITEMS (index|description):
             else:
                 row['matches'] = match(str(row.get('written', '')), m['items'])
         res['backup'] = model != MODEL
+        res['date'], res['dateWarn'] = fix_date(str(res.get('date', '')))
         return res
     raise ValueError('AI ඔක්කොම busy හෝ සීමාව ඉවරයි. ටිකකින් ආයෙ')
 
@@ -128,7 +144,7 @@ def save(d):
     if old and old['sent']: raise ValueError('දැනටමත් Excel එකට ගිහින්')
     mr = clean(d['mr'])
     day = clean(d.get('date', ''))
-    datetime.date.fromisoformat(day)
+    if datetime.date.fromisoformat(day).year < 2026: raise ValueError('Date එකේ අවුරුද්ද වැරදියි')
     dup = any(r['mr'] == mr and r is not old for r in recs) or (not old and mr in m['mrs'])
     if dup and not d.get('force'): return {'duplicate': True}
     if old: recs.remove(old)

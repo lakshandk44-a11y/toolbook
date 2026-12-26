@@ -77,6 +77,11 @@ def match(written, items):
     for i, (no, desc) in enumerate(items):
         have = re.findall(r'[a-z0-9]+', desc.lower())
         score = sum(bool(difflib.get_close_matches(w, have, 1, .75)) for w in words) / max(len(words), 1)
+        # never offer a different colour from the one written
+        colours = {'clear', 'white', 'black', 'grey', 'gray', 'red', 'blue', 'green', 'yellow', 'brown'}
+        want = {w.replace('gray', 'grey') for w in words if w in colours}
+        got = {w.replace('gray', 'grey') for w in have if w in colours}
+        if want and got and not want & got: score = 0
         if no == learned: score = 2
         if score >= .5: scored.append((-score, i))
     return [items[i] for _, i in sorted(scored)[:5]]

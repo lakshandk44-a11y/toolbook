@@ -2,10 +2,11 @@
 <style>:root{color-scheme:dark}*{box-sizing:border-box}body{font-family:system-ui;max-width:680px;margin:auto;padding:14px;background:radial-gradient(circle at 10% 10%,#3b2f8f,#0a0f1f 45%) fixed;color:#eef}
 button,input,.b{font:inherit;padding:11px 16px;border-radius:999px;border:1px solid #fff3;background:#ffffff12;color:#fff}
 button,.b{background:linear-gradient(135deg,#7c6cff,#14b8a6);border:0;font-weight:600;display:inline-block;cursor:pointer;margin:4px 0}
-input{width:100%;margin:4px 0}.card{background:#ffffff14;border:1px solid #fff3;border-radius:24px;padding:14px;margin:10px 0}.warn{border:2px solid #fbbf24;background:#fbbf2422}.two{display:flex;gap:8px}small{color:#bbd}</style>
+input{width:100%;margin:4px 0}.card{background:#ffffff14;border:1px solid #fff3;border-radius:24px;padding:14px;margin:10px 0}.warn{border:2px solid #fbbf24;background:#fbbf2422}.two{display:flex;gap:8px}small{color:#bbd}.menu{display:grid;grid-template-columns:1fr 1fr;gap:10px}.menu>*{margin:0;text-align:center}.tick{display:flex;align-items:center;gap:10px;margin:12px 4px}.tick input{width:22px;height:22px;margin:0}</style>
 <h1>📋 MR Scan</h1>
-<button onclick="camera()">📷 Camera</button> <label><input type="checkbox" id="multi" style="width:auto;transform:scale(1.6)" onchange="localStorage.setItem('mrmulti',this.checked?1:'')"> photos ගොඩක්</label> <label class="b">🖼 Gallery<input type="file" accept="image/*" multiple hidden onchange="scan(this)"></label>
-<button onclick="edit({mr:'',rows:[{}]})">✍ අතින්</button> <button onclick="list()">📄 Save කළ ඒවා</button>
+<div class="menu"><button onclick="camera()">📷 Camera</button><label class="b">🖼 Gallery<input type="file" accept="image/*" multiple hidden onchange="scan(this)"></label>
+<button onclick="edit({mr:'',rows:[{}]})">✍ අතින්</button> <button onclick="list()">📄 Save කළ ඒවා</button></div>
+<label class="tick"><input type="checkbox" id="multi" onchange="localStorage.setItem('mrmulti',this.checked?1:'')"> Camera එකෙන් photos ගොඩක් ගහනවා</label>
 <div id="q"></div><small id="msg"></small><div id="o"></div>
 <div id="cam" hidden style="position:fixed;inset:0;background:#000;z-index:9;text-align:center"><video id="v" autoplay playsinline muted style="width:100%;height:80%;object-fit:contain"></video>
 <div id="n"></div><button onclick="snap()">📸 ගන්න</button> <button onclick="stop()">ඉවරයි</button></div><datalist id="dl"></datalist>
@@ -70,7 +71,7 @@ onbeforeunload=()=>Q.some(x=>x.state!='ready')?true:undefined;
 async function edit(d){if(!await loadM())return;cur=d;draw()}
 function draw(){
   const f=(i,k,l,x='')=>`<input placeholder="${l}" value="${esc(cur.rows[i][k])}" ${x} onchange="set(${i},'${k}',this.value)">`;
-  $('o').innerHTML=(cur.q?.img?`<img src="${cur.q.img}" style="width:100%;border-radius:16px">`:'')+(cur.q?'<button onclick="drop()">🗑 මේ photo එක අයින්</button>':'')+(cur.backup?'<div class="card warn">Backup AI එකෙන් කියවුවේ. හැම row එකක්ම බලන්න</div>':'')+(cur.deduct?'<div class="card warn">⚠ මේ MR එකේ <b>Deduct</b> ටික් කරලා</div>':'')+`<input id="mr" inputmode="numeric" placeholder="MR number" value="${esc(cur.mr)}" onchange="cur.mr=this.value">`+
+  $('o').innerHTML=(cur.q?'<button onclick="drop()">🗑 මේ photo එක අයින්</button>':'')+(cur.backup?'<div class="card warn">Backup AI එකෙන් කියවුවේ. හැම row එකක්ම බලන්න</div>':'')+(cur.deduct?'<div class="card warn">⚠ මේ MR එකේ <b>Deduct</b> ටික් කරලා</div>':'')+`<input id="mr" inputmode="numeric" placeholder="MR number" value="${esc(cur.mr)}" onchange="cur.mr=this.value">`+
   `<small>MR කොළයේ date එක (මේ date එකේ sheet එකට වැටෙනවා)</small><input type="date" value="${esc(cur.date)}" min="2026-01-01" onchange="cur.date=this.value;cur.dateWarn=false;draw()">`+
   (cur.dateWarn?'<div class="card warn">⚠ Date එක බලන්න</div>':'')+['අද','ඊයේ','පෙරේදා'].map((t,n)=>`<button onclick="day(${n})">${t}</button>`).join(' ')+
   cur.rows.map((r,i)=>`<div class="card ${r.unsure?'warn':''}">${r.written?`<small>ලියලා: ${esc(r.written)} ${esc(r.unit)}</small>`:''}

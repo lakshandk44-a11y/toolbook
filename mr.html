@@ -1,0 +1,65 @@
+<!doctype html><html lang="si"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MR Scan</title>
+<style>:root{color-scheme:dark}*{box-sizing:border-box}body{font-family:system-ui;max-width:680px;margin:auto;padding:14px;background:radial-gradient(circle at 10% 10%,#3b2f8f,#0a0f1f 45%) fixed;color:#eef}
+button,input,.b{font:inherit;padding:11px 16px;border-radius:999px;border:1px solid #fff3;background:#ffffff12;color:#fff}
+button,.b{background:linear-gradient(135deg,#7c6cff,#14b8a6);border:0;font-weight:600;display:inline-block;cursor:pointer;margin:4px 0}
+input{width:100%;margin:4px 0}.card{background:#ffffff14;border:1px solid #fff3;border-radius:24px;padding:14px;margin:10px 0}.warn{border:2px solid #fbbf24;background:#fbbf2422}.two{display:flex;gap:8px}small{color:#bbd}</style>
+<h1>📋 MR Scan</h1>
+<label class="b">📷 Scan කරන්න<input type="file" accept="image/*" capture="environment" hidden onchange="scan(this)"></label>
+<button onclick="edit({mr:'',rows:[{}]})">✍ අතින්</button> <button onclick="list()">📄 Save කළ ඒවා</button>
+<div id="o"></div><datalist id="dl"></datalist>
+<script>
+const $=i=>document.getElementById(i),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let pin=localStorage.getItem('mrpin')||'',M,cur,recs=[];
+async function api(u,b){
+  if(!pin)pin=prompt('PIN')||'';
+  try{const r=await fetch(u,{method:b?'POST':'GET',headers:{'X-Pin':pin},body:b&&JSON.stringify(b)});
+    if(r.status==403){pin='';localStorage.removeItem('mrpin')}else localStorage.setItem('mrpin',pin);
+    if(u=='/api/pull'&&r.ok)return r.text();const j=await r.json();if(r.ok)return j;alert(j.error)}
+  catch(e){alert('සම්බන්ධ වෙන්න බැහැ')}
+}
+async function loadM(){if(!M){M=await api('/api/master');if(M){$('dl').innerHTML=M.items.map(x=>`<option value="${esc(x[1])}">${esc(x[0])}</option>`).join('');if(!M.items.length)alert('මුලින් PC එකේ Excel එක open කරන්න (item ලිස්ට් එක එන්න)')}}return M}
+async function scan(f){
+  if(!f.files[0]||!await loadM())return;$('o').innerHTML='<p>⏳ කියවනවා...</p>';
+  try{const img=await createImageBitmap(f.files[0]),k=Math.min(1,1800/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    const j=await api('/api/scan',{image:c.toDataURL('image/jpeg',.85).split(',')[1]});f.value='';
+    if(!j){$('o').innerHTML='';return}
+    edit({mr:j.mr,deduct:j.deduct,rows:(j.rows||[]).map(r=>{const a=r.matches||[],ok=r.sure&&a.length;
+      return{written:r.written,qty:r.qty,unit:r.unit,cost:r.cost,officer:j.officer,no:a[0]?.[0]||'',desc:a[0]?.[1]||'',alt:a,unsure:!ok}})})
+  }catch(e){$('o').innerHTML='';alert('photo එක කියවන්න බැරි වුණා')}
+}
+async function edit(d){if(!await loadM())return;cur=d;draw()}
+function draw(){
+  const f=(i,k,l,x='')=>`<input placeholder="${l}" value="${esc(cur.rows[i][k])}" ${x} onchange="set(${i},'${k}',this.value)">`;
+  $('o').innerHTML=(cur.deduct?'<div class="card warn">⚠ මේ MR එකේ <b>Deduct</b> ටික් කරලා</div>':'')+`<input id="mr" inputmode="numeric" placeholder="MR number" value="${esc(cur.mr)}" onchange="cur.mr=this.value">`+
+  cur.rows.map((r,i)=>`<div class="card ${r.unsure?'warn':''}">${r.written?`<small>ලියලා: ${esc(r.written)} ${esc(r.unit)}</small>`:''}
+  ${f(i,'desc','Item නම ගහලා Enter','list="dl"')}<small>${esc(r.no)||'Item No. නැහැ'}</small>
+  ${(r.alt||[]).length>1?'<div>'+r.alt.map((a,n)=>`<button onclick="pick(${i},${n})">${esc(a[1])}</button>`).join(' ')+'</div>':''}
+  <div class="two">${f(i,'qty','Qty','inputmode="decimal"')}${f(i,'cost','Cost code')}${f(i,'officer','Officer')}</div>
+  <button onclick="cur.rows[${i}].unsure=false;draw()">✔ හරි</button> <button onclick="cur.rows.splice(${i},1);draw()">✖ අයින්</button></div>`).join('')+
+  `<button onclick="cur.rows.push({officer:cur.rows[0]?.officer});draw()">+ row</button> <button onclick="save()">💾 Save</button>`;
+}
+function pick(i,n){const r=cur.rows[i];[r.no,r.desc]=r.alt[n];r.unsure=false;draw()}
+function set(i,k,v){
+  const r=cur.rows[i];r[k]=v.trim();
+  if(k=='desc'){const t=v.toLowerCase().split(/\s+/).filter(Boolean),hit=M.items.find(x=>x[1]==v)||(t.length&&M.items.find(x=>t.every(w=>(x[1]+' '+x[0]).toLowerCase().includes(w))));
+    r.no=hit?hit[0]:'';if(hit)r.desc=hit[1];r.unsure=!hit}
+  draw();
+}
+async function save(force){
+  const rows=cur.rows;if(!cur.mr||!rows.length)return alert('MR number සහ row එකක් ඕන');
+  if(rows.some(r=>!r.desc||!(Number(r.qty)>0)))return alert('හැම row එකකම item නමක් සහ හරි Qty එකක් ඕන');
+  const bad=rows.filter(r=>r.unsure||!r.no||!/^\d\d-\d\d-\d\d-\d\d$/.test(r.cost||'')).length;
+  if(!force&&bad&&!confirm(bad+' row වල සැක/හිස් තැන් තියෙනවා. එහෙමම Save කරන්නද?'))return;
+  const j=await api('/api/save',{id:cur.id,mr:cur.mr,rows,force});if(!j)return;
+  if(j.duplicate)return confirm('MR '+cur.mr+' කලින් දාලා තියෙනවා! ආයෙ දාන්නද?')&&save(true);
+  $('o').innerHTML='<div class="card">✅ Save වුණා</div>';
+}
+async function list(){
+  recs=await api('/api/list')||[];
+  $('o').innerHTML='<button onclick="dl()">⬇ PC එකට file එකක්</button>'+recs.map((r,i)=>`<div class="card"><b>MR ${esc(r.mr)}</b> <small>${r.time} · ${r.sent?'✅ Excel එකේ':'⏳ බලාගෙන'}</small>${r.rows.map(x=>`<div>${esc(x.desc)} × ${esc(x.qty)}</div>`).join('')}
+  ${r.sent?'':`<button onclick="edit(recs[${i}])">✏ Edit</button> <button onclick="del('${r.id}')">🗑</button>`}</div>`).join('');
+}
+async function del(id){if(confirm('මකන්නද?')&&await api('/api/delete',{id}))list()}
+async function dl(){const t=await api('/api/pull');if(t===undefined)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t]));a.download='mr.txt';a.click()}
+</script>

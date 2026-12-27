@@ -1,0 +1,163 @@
+<!doctype html><html lang="si"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tool Book</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Noto+Sans+Sinhala:wght@400;600;700&family=Poppins:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{font-family:Poppins,'Noto Sans Sinhala',system-ui,sans-serif;max-width:720px;margin:auto;padding:16px;color:#eef2ff;min-height:100vh;background:#0a0f1f}
+body::before,body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;animation:float 14s ease-in-out infinite alternate;
+background:radial-gradient(circle at 12% 18%,#6d5dfc66 0 70px,transparent 180px),radial-gradient(circle at 88% 35%,#14b8a655 0 60px,transparent 190px),radial-gradient(circle at 30% 88%,#ec489944 0 60px,transparent 200px)}
+body::after{animation-duration:19s;animation-direction:alternate-reverse;
+background:radial-gradient(circle at 72% 12%,#ffffff22 0 22px,#ffffff08 34px,transparent 36px),radial-gradient(circle at 8% 62%,#ffffff1c 0 34px,transparent 48px),radial-gradient(circle at 92% 78%,#ffffff18 0 46px,transparent 62px)}
+@keyframes float{to{transform:translateY(-28px) scale(1.03)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+h1{text-align:center;font-size:30px;margin:10px 0 18px;text-shadow:0 0 24px #8b7bff}
+nav{display:flex;gap:10px}nav button{flex:1}
+button,input{font:inherit;font-size:17px;padding:12px 22px;border-radius:999px}
+button{border:0;color:#fff;font-weight:600;cursor:pointer;background:linear-gradient(135deg,#7c6cff,#14b8a6);box-shadow:0 8px 22px #6d5dfc55,inset 0 2px 3px #ffffff55;transition:transform .15s}
+button:hover{transform:translateY(-2px)}button:active{transform:scale(.95)}
+input{color:#fff;background:#ffffff12;border:1px solid #ffffff33;outline:0}
+input:focus{border-color:#8b7bff;box-shadow:0 0 0 4px #8b7bff44}
+#s{text-align:center}#no{width:min(60%,340px);text-transform:uppercase;text-align:center}
+h2{font-size:17px;margin:24px 0 10px;padding:9px 18px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff1f}
+.c{display:flex;gap:14px;align-items:center;margin:10px 0;padding:15px 20px;border-radius:30px;background:linear-gradient(145deg,#ffffff1f,#ffffff0a);border:1px solid #ffffff26;box-shadow:0 10px 26px #0006,inset 0 2px 2px #ffffff22;backdrop-filter:blur(10px);transition:transform .15s}
+.c:hover{transform:translateY(-2px)}
+.c:has(input:checked){border-color:#2dd4bf;background:#14b8a633;box-shadow:0 0 24px #14b8a666}
+.c div{flex:1;min-width:0;overflow-wrap:anywhere}small{display:block;color:#aab4d4;margin-top:3px}
+.c input[type=checkbox]{appearance:none;flex:none;width:32px;height:32px;margin:0;padding:0;border-radius:50%;border:2px solid #9aa5d1;display:grid;place-content:center;cursor:pointer}
+.c input[type=checkbox]:checked{background:linear-gradient(135deg,#2dd4bf,#7c6cff);border-color:#fff}
+.c input[type=checkbox]:checked::after{content:"✔";color:#fff}
+.c input[type=number]{width:74px;padding:8px 10px;text-align:center}
+h1{font-family:'Baloo 2','Noto Sans Sinhala',system-ui,sans-serif}
+[hidden]{display:none!important}
+#login{position:relative;max-width:380px;margin:6vh auto 0;padding:34px 26px 28px;text-align:center;border-radius:36px;background:linear-gradient(160deg,#ffffff1f,#ffffff08);border:1px solid #ffffff2e;box-shadow:0 24px 60px #0008,inset 0 2px 2px #ffffff30;backdrop-filter:blur(14px)}
+#login .logo{width:92px;height:92px;margin:0 auto 6px;display:grid;place-content:center;font-size:46px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff9,#7c6cff 38%,#14b8a6);box-shadow:0 12px 30px #6d5dfc88}
+#login h1{margin:6px 0 18px;font-size:36px}
+#login input{display:block;width:100%;margin:0 0 12px;text-align:center}
+#login button[type=submit]{width:100%;margin-top:4px}
+.lang{display:flex;gap:8px;justify-content:center;margin-top:20px}
+.lang button{padding:7px 20px;font-size:15px;background:#ffffff14;box-shadow:none;border:1px solid #ffffff2e}
+.lang button[aria-pressed=true]{background:linear-gradient(135deg,#7c6cff,#14b8a6);border-color:#fff}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#err{min-height:1.5em;margin:10px 0 0;color:#ffb4c4}
+.bubbles{position:fixed;inset:0;overflow:hidden;z-index:-1;pointer-events:none}
+.bubbles i{position:absolute;bottom:-90px;border-radius:50%;background:radial-gradient(circle at 30% 28%,#ffffffaa 0 4%,#ffffff14 30%,#8b7bff30 70%,#2dd4bf55);border:1px solid #ffffff30;animation:rise linear infinite}
+@keyframes rise{to{transform:translate(30px,calc(-100vh - 140px))}}
+@media(prefers-reduced-motion:reduce){.bubbles{display:none}}
+</style>
+<div class="bubbles" aria-hidden="true"></div>
+<form id="login" novalidate>
+<div class="logo">🧰</div>
+<h1>Tool Book</h1>
+<input id="user" autocomplete="off" autocapitalize="characters">
+<input id="pw" type="password" inputmode="numeric" autocomplete="off">
+<button type="submit" id="bLogin"></button>
+<div class="lang"><button type="button" data-l="si">සිංහල</button><button type="button" data-l="en">English</button></div>
+<p id="err" role="alert"></p>
+</form>
+<div id="app" hidden>
+<h1>🧰 Tool Book</h1>
+<nav><button id="bHome" onclick="home()"></button><button id="bSum" onclick="summary()"></button></nav>
+<div id="s"><p id="hint"></p>
+<input id="no" placeholder="GTP-165" autocomplete="off"> <button id="bFind" onclick="find()"></button></div>
+<div id="out"></div>
+</div>
+<script>
+const $=i=>document.getElementById(i), names={hand:'',power:''};
+const T={
+si:{user:'සේවක අංකය (SGH-03)',pw:'මුරපදය',login:'ඇතුල් වෙන්න',need:'සේවක අංකයයි මුරපදයයි දෙකම ගහන්න',badpw:'මුරපදය වැරදියි',
+home:'සෙවීම',sum:'සාරාංශය',hint:'සේවා අංකය ගහලා Enter කරන්න',find:'බලන්න',hand:'පොඩි ටූල්ස්',power:'මැෂින් / Power Tools',
+pin:'Store PIN',spin:'Summary PIN',badpin:'PIN වැරදියි',saveFail:'සේව් වුණේ නැහැ',net:'සර්වර් එකට සම්බන්ධ වෙන්න බැහැ',
+page:'පිටුව',code:'Code',none:'නැත',empty:'බාර දෙන්න බඩු නැහැ (හෝ අංකය වැරදියි)',save:'✔ ටික් කළ ඒවා Save කරන්න',qty:'ගණන වැරදියි: ',tick:'මුලින් ටික් එකක් දාන්න',sure:'බාර ගත්තා කියලා Save කරන්නද?',
+day:'දවස:',all:'ඔක්කොම',dl:'⬇ Excel (CSV)',cut:'කැපුවා ✔',old:'කැපූ ඒවාත් පෙන්නන්න',nocut:'කැපූ බව සලකුණු කරන්න දෙයක් නැහැ',cutq:n=>'පේන බඩු '+n+' Excel එකෙන් කපලා ඉවරද?',row:'Excel row',got:'බාර ගත්තේ',undo:'Undo',undoq:'මේ ටික් එක අයින් කරන්නද?',fail:'බැරි වුණා',noname:'(නම ටයිප් කර නැත)'},
+en:{user:'Employee number (SGH-03)',pw:'Password',login:'Log in',need:'Enter both the employee number and password',badpw:'Wrong password',
+home:'Search',sum:'Summary',hint:'Type a service number and press Enter',find:'Show',hand:'Hand tools',power:'Machines / Power tools',
+pin:'Store PIN',spin:'Summary PIN',badpin:'Wrong PIN',saveFail:'Could not save',net:'Cannot reach the server',
+page:'Page',code:'Code',none:'None',empty:'nothing to return (or the number is wrong)',save:'✔ Save ticked items',qty:'Wrong quantity: ',tick:'Tick at least one item first',sure:'Save these as returned?',
+day:'Day:',all:'All',dl:'⬇ Excel (CSV)',cut:'Removed from Excel ✔',old:'Also show removed ones',nocut:'Nothing to mark',cutq:n=>'Have you removed these '+n+' items from Excel?',row:'Excel row',got:'Returned at',undo:'Undo',undoq:'Remove this tick?',fail:'Failed',noname:'(name not typed)'}};
+let lang='si';try{if(localStorage.getItem('lang')=='en')lang='en'}catch(e){}
+const t=k=>T[lang][k];
+function setLang(l){lang=l;try{localStorage.setItem('lang',l)}catch(e){}
+  document.documentElement.lang=l;names.hand=t('hand');names.power=t('power');
+  $('user').placeholder=t('user');$('pw').placeholder=t('pw');$('bLogin').textContent=t('login');
+  $('bHome').textContent=t('home');$('bSum').textContent=t('sum');$('hint').textContent=t('hint');$('bFind').textContent=t('find');$('err').textContent='';
+  document.querySelectorAll('.lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l==l))}
+// sgh3, sgh 03, SGH03 -> SGH-03
+const fmtNo=v=>{const s=v.trim().toUpperCase(),m=s.match(/^([A-Z]+)[^A-Z0-9]*(\d+)$/);return m?m[1]+'-'+m[2].replace(/^0+(?=\d)/,'').padStart(2,'0'):s};
+let lpw='',spin='';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let pin='',list=[];
+function askPin(){if(!pin)pin=prompt(t('pin'))||'';return pin}
+function askSum(){if(!spin)spin=prompt(t('spin'))||'';return spin}
+async function api(u,body){
+  const sum=/^\/api\/(summary|cut|undo)/.test(u), own=u.startsWith('/api/items')?lpw:sum?spin:pin;
+  try{const r=await fetch(u,{method:body?'POST':'GET',headers:{'X-Pin':own},body:body&&JSON.stringify(body)});
+    const j=await r.json();if(r.ok)return j;
+    if(r.status==403){if(sum)spin='';else pin=''}
+    alert(r.status==403?t('badpin'):r.status==500?t('saveFail'):j.error)}
+  catch(e){alert(t('net'))}
+}
+function home(){$('s').hidden=false;$('out').innerHTML='';$('no').value='';$('no').focus()}
+const info=r=>`<b>${esc(r.item=='(නම ටයිප් කර නැත)'?t('noname'):r.item)}</b><small>${esc(r.date)}${r.page?' · '+t('page')+' '+esc(r.page):''}${r.code?' · '+t('code')+' '+esc(r.code):''}${r.sup?' · '+esc(r.sup):''}</small>`;
+async function find(){
+  const no=$('no').value=fmtNo($('no').value);if(!no)return;
+  const j=await api('/api/items?no='+encodeURIComponent(no));if(!j)return;list=j;
+  if(!j.length){$('out').innerHTML=`<p><b>${esc(no.toUpperCase())}</b> — ${t('empty')}</p>`;return}
+  let h=`<p><b>${esc(j[0].no)}</b></p>`;
+  for(const k in names){const a=j.filter(r=>r.kind==k);h+=`<h2>${names[k]} (${a.reduce((n,r)=>n+r.left,0)})</h2>`;
+    h+=a.map(r=>`<label class="c"><input type="checkbox" value="${r.key}"><div>${info(r)}</div>${r.left>1?`<input type="number" id="q${r.key}" min="1" max="${r.left}" value="${r.left}">`:'× 1'}</label>`).join('')||`<small>${t('none')}</small>`}
+  $('out').innerHTML=h+'<p><button onclick="save()">'+t('save')+'</button></p>';
+}
+async function save(){
+  const items={};
+  for(const c of document.querySelectorAll('#out input:checked')){
+    const r=list.find(x=>x.key==c.value),q=$('q'+r.key),n=q?Number(q.value):1;
+    if(!Number.isInteger(n)||n<1||n>r.left)return alert(t('qty')+r.item);
+    items[r.key]=n}
+  if(!Object.keys(items).length)return alert(t('tick'));
+  if(!confirm(t('sure'))||!askPin())return;
+  if(await api('/api/return',{items}))find();
+}
+let recs=[];
+async function summary(){
+  if(!askSum())return;const j=await api('/api/summary');if(!j)return;recs=j;$('s').hidden=true;
+  const d=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Colombo'});
+  $('out').innerHTML=`<p>${t('day')} <input type="date" id="d" value="${d}" onchange="show()"> <button onclick="$('d').value='';show()">${t('all')}</button> <button onclick="dl()">${t('dl')}</button></p><p><button onclick="cut()">${t('cut')}</button> <label><input type="checkbox" id="old" onchange="show()"> ${t('old')}</label></p><div id="l"></div>`;show();
+}
+const shown=()=>recs.filter(x=>x.time.startsWith($('d').value)&&($('old').checked||!x.cut));
+async function cut(){
+  const ids=shown().filter(x=>!x.cut).map(x=>x.id);
+  if(!ids.length)return alert(t('nocut'));
+  if(confirm(T[lang].cutq(ids.length))&&await api('/api/cut',{ids}))summary();
+}
+function show(){
+  const a=shown();
+  $('l').innerHTML=Object.keys(names).map(k=>{const b=a.filter(x=>x.kind==k);
+    return `<h2>${names[k]} (${b.reduce((n,x)=>n+x.back,0)})</h2>`+b.map(x=>`<div class="c"><div><b>${esc(x.no)}</b> × ${x.back}<br>${info(x)}<small>${t('row')} ${x.row} · ${t('got')} ${x.time}</small></div><button onclick="undo('${x.id}')">${t('undo')}</button></div>`).join('')}).join('');
+}
+async function undo(id){if(confirm(t('undoq'))&&await api('/api/undo',{id}))summary()}
+async function dl(){
+  const r=await fetch('/api/csv',{headers:{'X-Pin':spin}});if(!r.ok)return alert(t('fail'));
+  const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='returned.csv';a.click();
+}
+$('no').onkeydown=e=>{if(e.key=='Enter')find()};
+$('user').oninput=()=>$('err').textContent='';
+$('user').onblur=()=>$('user').value=fmtNo($('user').value);
+$('login').onsubmit=async e=>{e.preventDefault();
+  const no=$('user').value=fmtNo($('user').value),pw=$('pw').value;
+  if(!no||!pw){$('err').textContent=t('need');return}
+  $('bLogin').disabled=true;
+  try{const r=await fetch('/api/login',{method:'POST',headers:{'X-Pin':pw}});
+    if(r.ok){lpw=pw;$('pw').value='';$('login').hidden=true;$('app').hidden=false;home()}
+    else $('err').textContent=t(r.status==403?'badpw':'net')}
+  catch(x){$('err').textContent=t('net')}
+  $('bLogin').disabled=false};
+// Enter in either box logs in
+for(const i of ['user','pw'])$(i).onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();$('login').requestSubmit()}};
+document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>setLang(b.dataset.l));
+for(let i=0;i<14;i++){const b=document.createElement('i'),s=14+(i*37)%52;
+  b.style.cssText=`left:${(i*53)%97}%;width:${s}px;height:${s}px;animation-duration:${11+(i*7)%13}s;animation-delay:-${(i*5)%17}s`;
+  document.querySelector('.bubbles').appendChild(b)}
+setLang(lang);$('user').focus();
+</script>

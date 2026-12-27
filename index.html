@@ -70,12 +70,12 @@ si:{user:'සේවක අංකය (SGH-03)',pw:'මුරපදය',login:'ඇ
 home:'සෙවීම',sum:'සාරාංශය',hint:'සේවා අංකය ගහලා Enter කරන්න',find:'බලන්න',hand:'පොඩි ටූල්ස්',power:'මැෂින් / Power Tools',
 pin:'Store PIN',spin:'Summary PIN',badpin:'PIN වැරදියි',saveFail:'සේව් වුණේ නැහැ',net:'සර්වර් එකට සම්බන්ධ වෙන්න බැහැ',
 page:'පිටුව',code:'Code',none:'නැත',empty:'බාර දෙන්න බඩු නැහැ (හෝ අංකය වැරදියි)',save:'✔ ටික් කළ ඒවා Save කරන්න',qty:'ගණන වැරදියි: ',tick:'මුලින් ටික් එකක් දාන්න',sure:'බාර ගත්තා කියලා Save කරන්නද?',
-day:'දවස:',all:'ඔක්කොම',dl:'⬇ Excel (CSV)',cut:'කැපුවා ✔',old:'කැපූ ඒවාත් පෙන්නන්න',nocut:'කැපූ බව සලකුණු කරන්න දෙයක් නැහැ',cutq:n=>'පේන බඩු '+n+' Excel එකෙන් කපලා ඉවරද?',row:'Excel row',got:'බාර ගත්තේ',undo:'Undo',undoq:'මේ ටික් එක අයින් කරන්නද?',fail:'බැරි වුණා',noname:'(නම ටයිප් කර නැත)'},
+day:'දවස:',all:'ඔක්කොම',dl:'⬇ Excel (CSV)',cut:'කැපුවා ✔',old:'කැපූ ඒවාත් පෙන්නන්න',nodl:'Download කරන්න අලුත් ඒවා නැහැ',dlq:n=>'returned.csv file එක download වුණාද?\n\nOK එබුවොත් මේ '+n+' Summary එකෙන් අයින් වෙනවා.',nocut:'කැපූ බව සලකුණු කරන්න දෙයක් නැහැ',cutq:n=>'පේන බඩු '+n+' Excel එකෙන් කපලා ඉවරද?',row:'Excel row',got:'බාර ගත්තේ',undo:'Undo',undoq:'මේ ටික් එක අයින් කරන්නද?',fail:'බැරි වුණා',noname:'(නම ටයිප් කර නැත)'},
 en:{user:'Employee number (SGH-03)',pw:'Password',login:'Log in',need:'Enter both the employee number and password',badpw:'Wrong password',
 home:'Search',sum:'Summary',hint:'Type a service number and press Enter',find:'Show',hand:'Hand tools',power:'Machines / Power tools',
 pin:'Store PIN',spin:'Summary PIN',badpin:'Wrong PIN',saveFail:'Could not save',net:'Cannot reach the server',
 page:'Page',code:'Code',none:'None',empty:'nothing to return (or the number is wrong)',save:'✔ Save ticked items',qty:'Wrong quantity: ',tick:'Tick at least one item first',sure:'Save these as returned?',
-day:'Day:',all:'All',dl:'⬇ Excel (CSV)',cut:'Removed from Excel ✔',old:'Also show removed ones',nocut:'Nothing to mark',cutq:n=>'Have you removed these '+n+' items from Excel?',row:'Excel row',got:'Returned at',undo:'Undo',undoq:'Remove this tick?',fail:'Failed',noname:'(name not typed)'}};
+day:'Day:',all:'All',dl:'⬇ Excel (CSV)',cut:'Removed from Excel ✔',old:'Also show removed ones',nodl:'Nothing new to download',dlq:n=>'Did returned.csv download?\n\nOK removes these '+n+' from the summary.',nocut:'Nothing to mark',cutq:n=>'Have you removed these '+n+' items from Excel?',row:'Excel row',got:'Returned at',undo:'Undo',undoq:'Remove this tick?',fail:'Failed',noname:'(name not typed)'}};
 let lang='si';try{if(localStorage.getItem('lang')=='en')lang='en'}catch(e){}
 const t=k=>T[lang][k];
 function setLang(l){lang=l;try{localStorage.setItem('lang',l)}catch(e){}
@@ -137,9 +137,18 @@ function show(){
     return `<h2>${names[k]} (${b.reduce((n,x)=>n+x.back,0)})</h2>`+b.map(x=>`<div class="c"><div><b>${esc(x.no)}</b> × ${x.back}<br>${info(x)}<small>${t('row')} ${x.row} · ${t('got')} ${x.time}</small></div><button onclick="undo('${x.id}')">${t('undo')}</button></div>`).join('')}).join('');
 }
 async function undo(id){if(confirm(t('undoq'))&&await api('/api/undo',{id}))summary()}
+// The CSV is built from the same list that gets marked, so a save made meanwhile is never hidden
 async function dl(){
-  const r=await fetch('/api/csv',{headers:{'X-Pin':spin}});if(!r.ok)return alert(t('fail'));
-  const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='returned.csv';a.click();
+  if(!askSum())return;const j=await api('/api/summary');if(!j)return;
+  const a=j.filter(x=>!x.cut).reverse();
+  if(!a.length)return alert(t('nodl'));
+  const keys=['time','kind','no','item','back','date','page','code','sup','row'];
+  const cell=v=>{let s=String(v??'');if(typeof v=='string'&&/^[=+\-@]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const csv='\ufeff'+[keys,...a.map(x=>keys.map(k=>x[k]))].map(r=>r.map(cell).join(',')+'\r\n').join('');
+  const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));l.download='returned.csv';l.click();
+  setTimeout(async()=>{
+    if(confirm(T[lang].dlq(a.length))&&await api('/api/cut',{ids:a.map(x=>x.id)}))summary();
+  },1000);
 }
 $('no').onkeydown=e=>{if(e.key=='Enter')find()};
 $('user').oninput=()=>$('err').textContent='';

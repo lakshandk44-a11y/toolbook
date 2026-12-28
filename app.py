@@ -15,6 +15,8 @@ def summary_pin():
     except OSError:
         return PIN
 BOOKS = [('hand', 'HAND_TOOL_ISSUE_BOOK.xlsm'), ('power', 'Power_Tool_Book.xlsx')]
+# only these employee numbers may log in
+ALLOWED = ['GTH-174', 'SGH-05', 'GTS-30', 'GTX-09', 'SGH-03']
 TZ = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 lock = threading.Lock()
 cache = {}
@@ -109,13 +111,20 @@ class H(BaseHTTPRequestHandler):
             self.send({'error': 'PIN වැරදියි'}, 403)
         return ok
 
+    def stores(self):
+        ok = norm(self.headers.get('X-User', '')) in {norm(n) for n in ALLOWED}
+        if not ok:
+            time.sleep(1)
+            self.send({'error': 'stores only'}, 401)
+        return ok
+
     def do_GET(self):
         u = urlparse(self.path)
         if u.path == '/':
             with open(os.path.join(BASE, 'index.html'), encoding='utf-8') as f:
                 return self.send(f.read(), ctype='text/html')
         if u.path == '/api/items':
-            if not self.admin(): return
+            if not (self.admin() and self.stores()): return
             no = norm(parse_qs(u.query).get('no', [''])[0])
             with lock: items = pending(all_rows(), load())
             return self.send([r for r in items if norm(r['no']) == no])
@@ -138,7 +147,9 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self.admin(summary_pin() if self.path in ('/api/cut', '/api/undo') else PIN): return
-        if self.path == '/api/login': return self.send({'ok': True})
+        if self.path == '/api/login':
+            if self.stores(): self.send({'ok': True})
+            return
         try:
             d = json.loads(self.rfile.read(min(int(self.headers['Content-Length']), 100000)))
             with lock:

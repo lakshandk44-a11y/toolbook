@@ -40,6 +40,7 @@ h1{font-family:'Baloo 2','Noto Sans Sinhala',system-ui,sans-serif}
 .lang button{padding:7px 20px;font-size:15px;background:#ffffff14;box-shadow:none;border:1px solid #ffffff2e}
 .lang button[aria-pressed=true]{background:linear-gradient(135deg,#7c6cff,#14b8a6);border-color:#fff}
 button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#q{width:100%;text-align:center;text-transform:uppercase}#q::placeholder{text-transform:none}
 #err{min-height:1.5em;margin:10px 0 0;color:#ffb4c4}
 .bubbles{position:fixed;inset:0;overflow:hidden;z-index:-1;pointer-events:none}
 .bubbles i{position:absolute;bottom:-90px;border-radius:50%;background:radial-gradient(circle at 30% 28%,#ffffffaa 0 4%,#ffffff14 30%,#8b7bff30 70%,#2dd4bf55);border:1px solid #ffffff30;animation:rise linear infinite}
@@ -66,12 +67,12 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 <script>
 const $=i=>document.getElementById(i), names={hand:'',power:''};
 const T={
-si:{user:'සේවක අංකය (SGH-03)',pw:'මුරපදය',login:'ඇතුල් වෙන්න',need:'සේවක අංකයයි මුරපදයයි දෙකම ගහන්න',badpw:'මුරපදය වැරදියි',
+si:{user:'සේවක අංකය (SGH-03)',pw:'මුරපදය',login:'ඇතුල් වෙන්න',need:'සේවක අංකයයි මුරපදයයි දෙකම ගහන්න',badpw:'මුරපදය වැරදියි',denied:'ගබඩා (Stores) කාර්ය මණ්ඩලයට පමණයි',find2:'🔍 සේවා අංකය සොයන්න',noresult:'ඒ අංකයට අදාළ කිසිවක් නැහැ',
 home:'සෙවීම',sum:'සාරාංශය',hint:'සේවා අංකය ගහලා Enter කරන්න',find:'බලන්න',hand:'පොඩි ටූල්ස්',power:'මැෂින් / Power Tools',
 pin:'Store PIN',spin:'Summary PIN',badpin:'PIN වැරදියි',saveFail:'සේව් වුණේ නැහැ',net:'සර්වර් එකට සම්බන්ධ වෙන්න බැහැ',
 page:'පිටුව',code:'Code',none:'නැත',empty:'බාර දෙන්න බඩු නැහැ (හෝ අංකය වැරදියි)',save:'✔ ටික් කළ ඒවා Save කරන්න',qty:'ගණන වැරදියි: ',tick:'මුලින් ටික් එකක් දාන්න',sure:'බාර ගත්තා කියලා Save කරන්නද?',
 day:'දවස:',all:'ඔක්කොම',dl:'⬇ Excel (CSV)',cut:'කැපුවා ✔',old:'කැපූ ඒවාත් පෙන්නන්න',nodl:'Download කරන්න අලුත් ඒවා නැහැ',dlq:n=>'returned.csv file එක download වුණාද?\n\nOK එබුවොත් මේ '+n+' Summary එකෙන් අයින් වෙනවා.',nocut:'කැපූ බව සලකුණු කරන්න දෙයක් නැහැ',cutq:n=>'පේන බඩු '+n+' Excel එකෙන් කපලා ඉවරද?',row:'Excel row',got:'බාර ගත්තේ',undo:'Undo',undoq:'මේ ටික් එක අයින් කරන්නද?',fail:'බැරි වුණා',noname:'(නම ටයිප් කර නැත)'},
-en:{user:'Employee number (SGH-03)',pw:'Password',login:'Log in',need:'Enter both the employee number and password',badpw:'Wrong password',
+en:{user:'Employee number (SGH-03)',pw:'Password',login:'Log in',need:'Enter both the employee number and password',badpw:'Wrong password',denied:'Stores staff only',find2:'🔍 Search service number',noresult:'Nothing found for that number',
 home:'Search',sum:'Summary',hint:'Type a service number and press Enter',find:'Show',hand:'Hand tools',power:'Machines / Power tools',
 pin:'Store PIN',spin:'Summary PIN',badpin:'Wrong PIN',saveFail:'Could not save',net:'Cannot reach the server',
 page:'Page',code:'Code',none:'None',empty:'nothing to return (or the number is wrong)',save:'✔ Save ticked items',qty:'Wrong quantity: ',tick:'Tick at least one item first',sure:'Save these as returned?',
@@ -85,14 +86,14 @@ function setLang(l){lang=l;try{localStorage.setItem('lang',l)}catch(e){}
   document.querySelectorAll('.lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l==l))}
 // sgh3, sgh 03, SGH03 -> SGH-03
 const fmtNo=v=>{const s=v.trim().toUpperCase(),m=s.match(/^([A-Z]+)[^A-Z0-9]*(\d+)$/);return m?m[1]+'-'+m[2].replace(/^0+(?=\d)/,'').padStart(2,'0'):s};
-let lpw='',spin='';
+let lpw='',luser='',spin='',q='';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let pin='',list=[];
 function askPin(){if(!pin)pin=prompt(t('pin'))||'';return pin}
 function askSum(){if(!spin)spin=prompt(t('spin'))||'';return spin}
 async function api(u,body){
   const sum=/^\/api\/(summary|cut|undo)/.test(u), own=u.startsWith('/api/items')?lpw:sum?spin:pin;
-  try{const r=await fetch(u,{method:body?'POST':'GET',headers:{'X-Pin':own},body:body&&JSON.stringify(body)});
+  try{const r=await fetch(u,{method:body?'POST':'GET',headers:{'X-Pin':own,'X-User':luser},body:body&&JSON.stringify(body)});
     const j=await r.json();if(r.ok)return j;
     if(r.status==403){if(sum)spin='';else pin=''}
     alert(r.status==403?t('badpin'):r.status==500?t('saveFail'):j.error)}
@@ -123,9 +124,12 @@ let recs=[];
 async function summary(){
   if(!askSum())return;const j=await api('/api/summary');if(!j)return;recs=j;$('s').hidden=true;
   const d=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Colombo'});
-  $('out').innerHTML=`<p>${t('day')} <input type="date" id="d" value="${d}" onchange="show()"> <button onclick="$('d').value='';show()">${t('all')}</button> <button onclick="dl()">${t('dl')}</button></p><p><button onclick="cut()">${t('cut')}</button> <label><input type="checkbox" id="old" onchange="show()"> ${t('old')}</label></p><div id="l"></div>`;show();
+  $('out').innerHTML=`<p><input type="search" id="q" value="${esc(q)}" placeholder="${t('find2')}" autocomplete="off" oninput="q=this.value;show()" onchange="q=this.value=fmtNo(this.value)"></p><p>${t('day')} <input type="date" id="d" value="${d}" onchange="show()"> <button onclick="$('d').value='';show()">${t('all')}</button> <button onclick="dl()">${t('dl')}</button></p><p><button onclick="cut()">${t('cut')}</button> <label><input type="checkbox" id="old" onchange="show()"> ${t('old')}</label></p><div id="l"></div>`;show();
 }
-const shown=()=>recs.filter(x=>x.time.startsWith($('d').value)&&($('old').checked||!x.cut));
+// a search looks through every day; a full number like SGH-03 must match exactly
+const key=v=>String(v).toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/(?<![0-9])0+(?=[0-9])/g,'');
+const match=x=>{const k=key(q);return /^[A-Z]+[0-9]+$/.test(k)?key(x.no)==k:key(x.no).includes(k)};
+const shown=()=>recs.filter(x=>(key(q)?match(x):x.time.startsWith($('d').value))&&($('old').checked||!x.cut));
 async function cut(){
   const ids=shown().filter(x=>!x.cut).map(x=>x.id);
   if(!ids.length)return alert(t('nocut'));
@@ -133,7 +137,7 @@ async function cut(){
 }
 function show(){
   const a=shown();
-  $('l').innerHTML=Object.keys(names).map(k=>{const b=a.filter(x=>x.kind==k);
+  $('l').innerHTML=key(q)&&!a.length?`<p>${t('noresult')}</p>`:Object.keys(names).map(k=>{const b=a.filter(x=>x.kind==k);
     return `<h2>${names[k]} (${b.reduce((n,x)=>n+x.back,0)})</h2>`+b.map(x=>`<div class="c"><div><b>${esc(x.no)}</b> × ${x.back}<br>${info(x)}<small>${t('row')} ${x.row} · ${t('got')} ${x.time}</small></div><button onclick="undo('${x.id}')">${t('undo')}</button></div>`).join('')}).join('');
 }
 async function undo(id){if(confirm(t('undoq'))&&await api('/api/undo',{id}))summary()}
@@ -157,9 +161,9 @@ $('login').onsubmit=async e=>{e.preventDefault();
   const no=$('user').value=fmtNo($('user').value),pw=$('pw').value;
   if(!no||!pw){$('err').textContent=t('need');return}
   $('bLogin').disabled=true;
-  try{const r=await fetch('/api/login',{method:'POST',headers:{'X-Pin':pw}});
-    if(r.ok){lpw=pw;$('pw').value='';$('login').hidden=true;$('app').hidden=false;home()}
-    else $('err').textContent=t(r.status==403?'badpw':'net')}
+  try{const r=await fetch('/api/login',{method:'POST',headers:{'X-Pin':pw,'X-User':no}});
+    if(r.ok){lpw=pw;luser=no;$('pw').value='';$('login').hidden=true;$('app').hidden=false;home()}
+    else $('err').textContent=t(r.status==403?'badpw':r.status==401?'denied':'net')}
   catch(x){$('err').textContent=t('net')}
   $('bLogin').disabled=false};
 // Enter in either box logs in

@@ -16,7 +16,12 @@ def summary_pin():
         return PIN
 BOOKS = [('hand', 'HAND_TOOL_ISSUE_BOOK.xlsm'), ('power', 'Power_Tool_Book.xlsx')]
 # only these employee numbers may log in
-ALLOWED = ['GTH-174', 'SGH-05', 'GTS-30', 'GTX-09', 'SGH-03']
+ALLOWED = ['GTH-174', 'SGH-05', 'GTS-30', 'GTX-09', 'SGH-03', 'TFH-23']
+# the admin's phone may log in as any allowed number
+ADMIN_NO = 'SGH-03'
+LOCKS = os.path.join(DATA, 'device_locks.json')   # {employee_no: {"token": "..."}}
+LOGINS = os.path.join(DATA, 'logins.json')        # [{"time":..,"no":..,"ip":..}] kept 14 days
+LOGIN_KEEP_DAYS = 14
 TZ = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 lock = threading.Lock()
 cache = {}
@@ -86,6 +91,37 @@ def store(recs):
             json.dump(recs, f, ensure_ascii=False, indent=1)
         os.replace(p + '.tmp', p)
 
+def read_json(path, default):
+    try:
+        with open(path, encoding='utf-8') as f: return json.load(f)
+    except OSError:
+        return default
+
+def write_json(path, data):
+    with open(path + '.tmp', 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(path + '.tmp', path)
+
+def load_locks():
+    return read_json(LOCKS, {})
+
+def save_locks(d):
+    write_json(LOCKS, d)
+
+def device_ok(locks, no, token):
+    # this number's own phone, or the admin's phone
+    if len(token) < 32: return False
+    return any(locks.get(k, {}).get('token') == token for k in (no, norm(ADMIN_NO)))
+
+def load_logins():
+    cutoff = (datetime.datetime.now(TZ) - datetime.timedelta(days=LOGIN_KEEP_DAYS)).strftime('%Y-%m-%d %H:%M:%S')
+    return [x for x in read_json(LOGINS, []) if x['time'] >= cutoff]
+
+def log_login(no, ip):
+    entries = load_logins()
+    entries.append({'time': datetime.datetime.now(TZ).strftime('%Y-%m-%d %H:%M:%S'), 'no': no, 'ip': ip})
+    write_json(LOGINS, entries)
+
 def pending(rows, recs):
     done = collections.Counter()
     for x in recs: done[x['key']] += x['back']
@@ -104,6 +140,11 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
+    def client_ip(self):
+        # behind a reverse proxy the real address is in X-Forwarded-For; fall back to the socket peer
+        xff = self.headers.get('X-Forwarded-For')
+        return xff.split(',')[0].strip() if xff else self.client_address[0]
+
     def admin(self, pin=None):
         ok = self.headers.get('X-Pin', '') == (pin or PIN)
         if not ok:
@@ -112,11 +153,17 @@ class H(BaseHTTPRequestHandler):
         return ok
 
     def stores(self):
-        ok = norm(self.headers.get('X-User', '')) in {norm(n) for n in ALLOWED}
-        if not ok:
+        no = norm(self.headers.get('X-User', ''))
+        if no not in {norm(n) for n in ALLOWED}:
             time.sleep(1)
             self.send({'error': 'stores only'}, 401)
-        return ok
+            return False
+        # login does its own device check (it may register a new phone)
+        if self.path != '/api/login' and not device_ok(load_locks(), no, self.headers.get('X-Device', '')):
+            time.sleep(1)
+            self.send({'error': 'locked'}, 409)
+            return False
+        return True
 
     def do_GET(self):
         u = urlparse(self.path)
@@ -143,24 +190,57 @@ class H(BaseHTTPRequestHandler):
                                 for v in (x.get(k, '') for k in keys)])
             return self.send('\ufeff' + s.getvalue(), ctype='text/csv',
                              extra={'Content-Disposition': 'attachment; filename="returned.csv"'})
-        if u.path not in ('/api/summary', '/api/csv'): self.send({'error': 'not found'}, 404)
+        if u.path == '/api/loginlog' and self.admin(summary_pin()):
+            with lock: return self.send(load_logins()[::-1])
+        if u.path == '/api/activity.csv' and self.admin(summary_pin()):
+            s = io.StringIO()
+            w = csv.writer(s)
+            keys = ['time', 'operator', 'no', 'item', 'back', 'date', 'kind']
+            w.writerow(keys)
+            with lock:
+                for x in load():
+                    w.writerow([("'" + v) if isinstance(v, str) and v[:1] in ('=', '+', '-', '@') else v
+                                for v in (x.get(k, '') for k in keys)])
+            return self.send('\ufeff' + s.getvalue(), ctype='text/csv',
+                             extra={'Content-Disposition': 'attachment; filename="activity.csv"'})
+        if u.path not in ('/api/summary', '/api/csv', '/api/loginlog', '/api/activity.csv'): self.send({'error': 'not found'}, 404)
 
     def do_POST(self):
         if not self.admin(summary_pin() if self.path in ('/api/cut', '/api/undo') else PIN): return
         if self.path == '/api/login':
-            if self.stores(): self.send({'ok': True})
+            if not self.stores(): return
+            raw_no, ip = self.headers.get('X-User', '').strip(), self.client_ip()
+            no = norm(raw_no)
+            token = self.headers.get('X-Device', '')
+            err = 'locked'
+            with lock:
+                locks = load_locks()
+                ok = device_ok(locks, no, token)
+                if not ok and len(token) >= 32:
+                    if any(v.get('token') == token for v in locks.values()):
+                        err = 'phone'  # this phone already belongs to another number
+                    elif not locks.get(no, {}).get('token'):
+                        locks[no] = {'token': token}; save_locks(locks)  # first login binds both
+                        ok = True
+                if ok: log_login(raw_no, ip)
+            if ok: self.send({'ok': True})
+            else:
+                time.sleep(1)
+                self.send({'error': err}, 409)
             return
+        if self.path == '/api/return' and not self.stores(): return
         try:
             d = json.loads(self.rfile.read(min(int(self.headers['Content-Length']), 100000)))
             with lock:
                 recs = load()
                 if self.path == '/api/return':
+                    operator = self.headers.get('X-User', '').strip()  # who was logged in and tapped Save
                     left = {r['key']: r for r in pending(all_rows(), recs)}
                     now = datetime.datetime.now(TZ).strftime('%Y-%m-%d %H:%M:%S')
                     for n, (key, q) in enumerate(d['items'].items()):
                         r = left.get(key)
                         if r and 0 < int(q) <= r['left']:
-                            recs.append(dict(r, back=int(q), time=now, id=f'{time.time_ns()}-{n}'))
+                            recs.append(dict(r, back=int(q), time=now, id=f'{time.time_ns()}-{n}', operator=operator))
                 elif self.path == '/api/cut':
                     ids = set(d['ids'])
                     for x in recs:

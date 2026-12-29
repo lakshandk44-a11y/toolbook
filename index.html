@@ -41,6 +41,16 @@ h1{font-family:'Baloo 2','Noto Sans Sinhala',system-ui,sans-serif}
 .lang button[aria-pressed=true]{background:linear-gradient(135deg,#7c6cff,#14b8a6);border-color:#fff}
 button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #q{width:100%;text-align:center;text-transform:uppercase}#q::placeholder{text-transform:none}
+#menuBtn{position:fixed;top:14px;right:14px;z-index:5;width:40px;height:40px;padding:0;font-size:22px;line-height:1;display:grid;place-content:center;box-shadow:0 6px 16px #0007}
+#menuBack{position:fixed;inset:0;background:#000a;z-index:20;transition:opacity .2s}
+#menuPanel{position:fixed;top:0;right:0;bottom:0;width:min(86vw,360px);z-index:21;background:#141a30ee;border-left:1px solid #ffffff26;box-shadow:-18px 0 40px #0008;backdrop-filter:blur(14px);padding:18px;overflow-y:auto;transition:transform .25s}
+#menuBack[hidden],#menuPanel[hidden]{display:none}
+.menuHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.menuHead button{padding:6px 14px;font-size:20px}
+#menuPanel h3{margin:18px 0 8px;font-size:15px;color:#cfd6f5}
+#menuPanel .c{padding:10px 14px;margin:6px 0;border-radius:18px}
+#menuPanel .c small{margin-top:1px}
+#logNote{font-size:12px;color:#aab4d4;margin:0 0 8px}
 #err{min-height:1.5em;margin:10px 0 0;color:#ffb4c4}
 .bubbles{position:fixed;inset:0;overflow:hidden;z-index:-1;pointer-events:none}
 .bubbles i{position:absolute;bottom:-90px;border-radius:50%;background:radial-gradient(circle at 30% 28%,#ffffffaa 0 4%,#ffffff14 30%,#8b7bff30 70%,#2dd4bf55);border:1px solid #ffffff30;animation:rise linear infinite}
@@ -48,6 +58,17 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.bubbles{display:none}}
 </style>
 <div class="bubbles" aria-hidden="true"></div>
+<button id="menuBtn" onclick="openMenu()" aria-label="menu">⋮</button>
+<div id="menuBack" hidden onclick="closeMenu()"></div>
+<div id="menuPanel" hidden>
+<div class="menuHead"><b id="menuTitle"></b><button onclick="closeMenu()">×</button></div>
+<h3 id="loginHistTitle"></h3>
+<p id="logNote"></p>
+<button id="bViewLog" onclick="loadLoginLog()"></button>
+<div id="logList"></div>
+<h3 id="activityTitle"></h3>
+<button id="bActivity" onclick="downloadActivity()"></button>
+</div>
 <form id="login" novalidate>
 <div class="logo">🧰</div>
 <h1>Tool Book</h1>
@@ -67,23 +88,29 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 <script>
 const $=i=>document.getElementById(i), names={hand:'',power:''};
 const T={
-si:{user:'සේවක අංකය (SGH-03)',pw:'මුරපදය',login:'ඇතුල් වෙන්න',need:'සේවක අංකයයි මුරපදයයි දෙකම ගහන්න',badpw:'මුරපදය වැරදියි',denied:'ගබඩා (Stores) කාර්ය මණ්ඩලයට පමණයි',find2:'🔍 සේවා අංකය සොයන්න',noresult:'ඒ අංකයට අදාළ කිසිවක් නැහැ',
+si:{phonelock:'මේ දුරකථනය වෙනත් සේවා අංකයකට ලියාපදිංචි වී ඇත',user:'සේවක අංකය (SGH-03)',pw:'මුරපදය',login:'ඇතුල් වෙන්න',need:'සේවක අංකයයි මුරපදයයි දෙකම ගහන්න',badpw:'මුරපදය වැරදියි',denied:'ගබඩා (Stores) කාර්ය මණ්ඩලයට පමණයි',find2:'🔍 සේවා අංකය සොයන්න',noresult:'ඒ අංකයට අදාළ කිසිවක් නැහැ',
 home:'සෙවීම',sum:'සාරාංශය',hint:'සේවා අංකය ගහලා Enter කරන්න',find:'බලන්න',hand:'පොඩි ටූල්ස්',power:'මැෂින් / Power Tools',
 pin:'Store PIN',spin:'Summary PIN',badpin:'PIN වැරදියි',saveFail:'සේව් වුණේ නැහැ',net:'සර්වර් එකට සම්බන්ධ වෙන්න බැහැ',
 page:'පිටුව',code:'Code',none:'නැත',empty:'බාර දෙන්න බඩු නැහැ (හෝ අංකය වැරදියි)',save:'✔ ටික් කළ ඒවා Save කරන්න',qty:'ගණන වැරදියි: ',tick:'මුලින් ටික් එකක් දාන්න',sure:'බාර ගත්තා කියලා Save කරන්නද?',
-day:'දවස:',all:'ඔක්කොම',dl:'⬇ Excel (CSV)',cut:'කැපුවා ✔',old:'කැපූ ඒවාත් පෙන්නන්න',nodl:'Download කරන්න අලුත් ඒවා නැහැ',dlq:n=>'returned.csv file එක download වුණාද?\n\nOK එබුවොත් මේ '+n+' Summary එකෙන් අයින් වෙනවා.',nocut:'කැපූ බව සලකුණු කරන්න දෙයක් නැහැ',cutq:n=>'පේන බඩු '+n+' Excel එකෙන් කපලා ඉවරද?',row:'Excel row',got:'බාර ගත්තේ',undo:'Undo',undoq:'මේ ටික් එක අයින් කරන්නද?',fail:'බැරි වුණා',noname:'(නම ටයිප් කර නැත)'},
-en:{user:'Employee number (SGH-03)',pw:'Password',login:'Log in',need:'Enter both the employee number and password',badpw:'Wrong password',denied:'Stores staff only',find2:'🔍 Search service number',noresult:'Nothing found for that number',
+day:'දවස:',all:'ඔක්කොම',dl:'⬇ Excel (CSV)',cut:'කැපුවා ✔',old:'කැපූ ඒවාත් පෙන්නන්න',nodl:'Download කරන්න අලුත් ඒවා නැහැ',dlq:n=>'returned.csv file එක download වුණාද?\n\nOK එබුවොත් මේ '+n+' Summary එකෙන් අයින් වෙනවා.',
+menu:'මෙනුව',loginHist:'පිවිසුම් ඉතිහාසය',logNote:'අන්තිම දින 14 පෙන්වයි; ඊට පරණ ඒවා ස්වයංක්‍රීයව ඉවත් වෙනවා',viewLog:'බලන්න',noLogins:'පිවිසුම් නැහැ',
+activity:'අයිතම වාර්තාව',activityDl:'⬇ Activity Report (CSV)',devicelock:'මේ සේවා අංකය දැනටමත් වෙනත් දුරකථනයක ලියාපදිංචි වී ඇත',nocut:'කැපූ බව සලකුණු කරන්න දෙයක් නැහැ',cutq:n=>'පේන බඩු '+n+' Excel එකෙන් කපලා ඉවරද?',row:'Excel row',got:'බාර ගත්තේ',undo:'Undo',undoq:'මේ ටික් එක අයින් කරන්නද?',fail:'බැරි වුණා',noname:'(නම ටයිප් කර නැත)'},
+en:{phonelock:'This phone is registered to another employee number',user:'Employee number (SGH-03)',pw:'Password',login:'Log in',need:'Enter both the employee number and password',badpw:'Wrong password',denied:'Stores staff only',find2:'🔍 Search service number',noresult:'Nothing found for that number',
 home:'Search',sum:'Summary',hint:'Type a service number and press Enter',find:'Show',hand:'Hand tools',power:'Machines / Power tools',
 pin:'Store PIN',spin:'Summary PIN',badpin:'Wrong PIN',saveFail:'Could not save',net:'Cannot reach the server',
 page:'Page',code:'Code',none:'None',empty:'nothing to return (or the number is wrong)',save:'✔ Save ticked items',qty:'Wrong quantity: ',tick:'Tick at least one item first',sure:'Save these as returned?',
-day:'Day:',all:'All',dl:'⬇ Excel (CSV)',cut:'Removed from Excel ✔',old:'Also show removed ones',nodl:'Nothing new to download',dlq:n=>'Did returned.csv download?\n\nOK removes these '+n+' from the summary.',nocut:'Nothing to mark',cutq:n=>'Have you removed these '+n+' items from Excel?',row:'Excel row',got:'Returned at',undo:'Undo',undoq:'Remove this tick?',fail:'Failed',noname:'(name not typed)'}};
+day:'Day:',all:'All',dl:'⬇ Excel (CSV)',cut:'Removed from Excel ✔',old:'Also show removed ones',nodl:'Nothing new to download',dlq:n=>'Did returned.csv download?\n\nOK removes these '+n+' from the summary.',
+menu:'Menu',loginHist:'Login history',logNote:'Shows the last 14 days; older entries are removed automatically',viewLog:'View',noLogins:'No logins yet',
+activity:'Activity report',activityDl:'⬇ Activity Report (CSV)',devicelock:'This employee number is already registered to another phone',nocut:'Nothing to mark',cutq:n=>'Have you removed these '+n+' items from Excel?',row:'Excel row',got:'Returned at',undo:'Undo',undoq:'Remove this tick?',fail:'Failed',noname:'(name not typed)'}};
 let lang='si';try{if(localStorage.getItem('lang')=='en')lang='en'}catch(e){}
 const t=k=>T[lang][k];
 function setLang(l){lang=l;try{localStorage.setItem('lang',l)}catch(e){}
   document.documentElement.lang=l;names.hand=t('hand');names.power=t('power');
   $('user').placeholder=t('user');$('pw').placeholder=t('pw');$('bLogin').textContent=t('login');
   $('bHome').textContent=t('home');$('bSum').textContent=t('sum');$('hint').textContent=t('hint');$('bFind').textContent=t('find');$('err').textContent='';
-  document.querySelectorAll('.lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l==l))}
+  document.querySelectorAll('.lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l==l));
+  $('menuTitle').textContent=t('menu');$('loginHistTitle').textContent=t('loginHist');$('logNote').textContent=t('logNote');
+  $('bViewLog').textContent=t('viewLog');$('activityTitle').textContent=t('activity');$('bActivity').textContent=t('activityDl')}
 // sgh3, sgh 03, SGH03 -> SGH-03
 const fmtNo=v=>{const s=v.trim().toUpperCase(),m=s.match(/^([A-Z]+)[^A-Z0-9]*(\d+)$/);return m?m[1]+'-'+m[2].replace(/^0+(?=\d)/,'').padStart(2,'0'):s};
 let lpw='',luser='',spin='',q='';
@@ -91,9 +118,12 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let pin='',list=[];
 function askPin(){if(!pin)pin=prompt(t('pin'))||'';return pin}
 function askSum(){if(!spin)spin=prompt(t('spin'))||'';return spin}
+// permanent random id for this phone (getRandomValues also works over plain http)
+let dev='';try{dev=localStorage.getItem('device')||''}catch(e){}
+if(!dev){dev=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');try{localStorage.setItem('device',dev)}catch(e){}}
 async function api(u,body){
-  const sum=/^\/api\/(summary|cut|undo)/.test(u), own=u.startsWith('/api/items')?lpw:sum?spin:pin;
-  try{const r=await fetch(u,{method:body?'POST':'GET',headers:{'X-Pin':own,'X-User':luser},body:body&&JSON.stringify(body)});
+  const sum=/^\/api\/(summary|cut|undo|loginlog)/.test(u), own=u.startsWith('/api/items')?lpw:sum?spin:pin;
+  try{const r=await fetch(u,{method:body?'POST':'GET',headers:{'X-Pin':own,'X-User':luser,'X-Device':dev},body:body&&JSON.stringify(body)});
     const j=await r.json();if(r.ok)return j;
     if(r.status==403){if(sum)spin='';else pin=''}
     alert(r.status==403?t('badpin'):r.status==500?t('saveFail'):j.error)}
@@ -154,6 +184,17 @@ async function dl(){
     if(confirm(T[lang].dlq(a.length))&&await api('/api/cut',{ids:a.map(x=>x.id)}))summary();
   },1000);
 }
+function openMenu(){$('menuBack').hidden=false;$('menuPanel').hidden=false}
+function closeMenu(){$('menuBack').hidden=true;$('menuPanel').hidden=true}
+async function loadLoginLog(){
+  if(!askSum())return;const j=await api('/api/loginlog');if(!j)return;
+  $('logList').innerHTML=j.length?j.map(x=>`<div class="c"><div><b>${esc(x.no)}</b><small>${esc(x.time)}</small></div></div>`).join(''):`<p>${t('noLogins')}</p>`;
+}
+async function downloadActivity(){
+  if(!askSum())return;
+  const r=await fetch('/api/activity.csv',{headers:{'X-Pin':spin}});if(!r.ok)return alert(t('fail'));
+  const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='activity.csv';a.click();
+}
 $('no').onkeydown=e=>{if(e.key=='Enter')find()};
 $('user').oninput=()=>$('err').textContent='';
 $('user').onblur=()=>$('user').value=fmtNo($('user').value);
@@ -161,9 +202,9 @@ $('login').onsubmit=async e=>{e.preventDefault();
   const no=$('user').value=fmtNo($('user').value),pw=$('pw').value;
   if(!no||!pw){$('err').textContent=t('need');return}
   $('bLogin').disabled=true;
-  try{const r=await fetch('/api/login',{method:'POST',headers:{'X-Pin':pw,'X-User':no}});
+  try{const r=await fetch('/api/login',{method:'POST',headers:{'X-Pin':pw,'X-User':no,'X-Device':dev}});
     if(r.ok){lpw=pw;luser=no;$('pw').value='';$('login').hidden=true;$('app').hidden=false;home()}
-    else $('err').textContent=t(r.status==403?'badpw':r.status==401?'denied':'net')}
+    else $('err').textContent=t(r.status==403?'badpw':r.status==401?'denied':r.status==409?((await r.json()).error=='phone'?'phonelock':'devicelock'):'net')}
   catch(x){$('err').textContent=t('net')}
   $('bLogin').disabled=false};
 // Enter in either box logs in

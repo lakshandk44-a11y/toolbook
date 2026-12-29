@@ -80,7 +80,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 </form>
 <div id="app" hidden>
 <h1>🧰 Tool Book</h1>
-<nav><button id="bHome" onclick="home()"></button><button id="bSum" onclick="summary()"></button></nav>
+<nav><button id="bHome" onclick="home()"></button><button id="bSum" onclick="spin='';summary()"></button></nav>
 <div id="s"><p id="hint"></p>
 <input id="no" placeholder="GTP-165" autocomplete="off"> <button id="bFind" onclick="find()"></button></div>
 <div id="out"></div>
@@ -129,7 +129,7 @@ async function api(u,body){
     alert(r.status==403?t('badpin'):r.status==500?t('saveFail'):j.error)}
   catch(e){alert(t('net'))}
 }
-function home(){$('s').hidden=false;$('out').innerHTML='';$('no').value='';$('no').focus()}
+function home(){spin='';$('s').hidden=false;$('out').innerHTML='';$('no').value='';$('no').focus()}
 const info=r=>`<b>${esc(r.item=='(නම ටයිප් කර නැත)'?t('noname'):r.item)}</b><small>${esc(r.date)}${r.page?' · '+t('page')+' '+esc(r.page):''}${r.code?' · '+t('code')+' '+esc(r.code):''}${r.sup?' · '+esc(r.sup):''}</small>`;
 async function find(){
   const no=$('no').value=fmtNo($('no').value);if(!no)return;
@@ -185,13 +185,13 @@ async function dl(){
   },1000);
 }
 function openMenu(){$('menuBack').hidden=false;$('menuPanel').hidden=false}
-function closeMenu(){$('menuBack').hidden=true;$('menuPanel').hidden=true}
-async function loadLoginLog(){
+function closeMenu(){$('logList').innerHTML='';$('menuBack').hidden=true;$('menuPanel').hidden=true}
+async function loadLoginLog(){spin='';
   if(!askSum())return;const j=await api('/api/loginlog');if(!j)return;
   $('logList').innerHTML=j.length?j.map(x=>`<div class="c"><div><b>${esc(x.no)}</b><small>${esc(x.time)}</small></div></div>`).join(''):`<p>${t('noLogins')}</p>`;
 }
 async function downloadActivity(){
-  if(!askSum())return;
+  spin='';if(!askSum())return;
   const r=await fetch('/api/activity.csv',{headers:{'X-Pin':spin}});if(!r.ok)return alert(t('fail'));
   const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='activity.csv';a.click();
 }

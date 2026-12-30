@@ -1,6 +1,7 @@
 import os, re, json, csv, io, time, hashlib, threading, datetime, collections
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
+import zlib, struct, functools
 import openpyxl
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -23,6 +24,9 @@ ADMIN_DEVICES = 2  # PC + phone
 LOCKS = os.path.join(DATA, 'device_locks.json')   # {employee_no: {"token": "..."}}
 LOGINS = os.path.join(DATA, 'logins.json')        # [{"time":..,"no":..,"ip":..}] kept 14 days
 LOGIN_KEEP_DAYS = 14
+USERS = os.path.join(DATA, 'users.json')         # allowed numbers, once the admin edits them
+MAX_WRONG, BLOCK_SECONDS = 5, 300
+wrong = {}                                       # ip -> [count, last time]
 TZ = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 lock = threading.Lock()
 cache = {}
@@ -118,6 +122,9 @@ def device_ok(locks, no, token):
     if len(token) < 32: return False
     return any(token in tokens(locks.get(k, {})) for k in (no, norm(ADMIN_NO)))
 
+def allowed():
+    return read_json(USERS, ALLOWED)
+
 def load_logins():
     cutoff = (datetime.datetime.now(TZ) - datetime.timedelta(days=LOGIN_KEEP_DAYS)).strftime('%Y-%m-%d %H:%M:%S')
     return [x for x in read_json(LOGINS, []) if x['time'] >= cutoff]
@@ -133,10 +140,33 @@ def pending(rows, recs):
     return [dict(r, left=r['qty'] - done[r['key']]) for r in rows
             if not r['struck'] and r['qty'] > done[r['key']]]
 
+@functools.lru_cache(maxsize=2)
+def icon(n):
+    # home-screen icon (red toolbox), drawn here so no image file is needed
+    def pixel(x, y):
+        u, v = x / n, y / n
+        if .25 <= u <= .75 and .43 <= v <= .72:
+            if .50 <= v <= .53 or (.45 <= v <= .58 and (.34 <= u <= .39 or .61 <= u <= .66)): return (255, 255, 255)
+            return (225, 52, 60)
+        if .38 <= u <= .62 and .30 <= v < .43 and not (.43 < u < .57 and v > .35): return (255, 255, 255)
+        t = (u + v) / 2
+        return (int(124 - 104 * t), int(108 + 76 * t), int(255 - 89 * t))
+    raw = b''.join(b'\0' + bytes(c for x in range(n) for c in pixel(x, y)) for y in range(n))
+    part = lambda k, d: struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d))
+    return (b'\x89PNG\r\n\x1a\n' + part(b'IHDR', struct.pack('>IIBBBBB', n, n, 8, 2, 0, 0, 0))
+            + part(b'IDAT', zlib.compress(raw)) + part(b'IEND', b''))
+
+MANIFEST = {'name': 'Tool Book', 'short_name': 'Tool Book', 'start_url': '/', 'display': 'standalone',
+            'background_color': '#0a0f1f', 'theme_color': '#0a0f1f',
+            'icons': [{'src': f'/icon-{n}.png', 'sizes': f'{n}x{n}', 'type': 'image/png'} for n in (192, 512)]}
+
+def is_admin_device(token):
+    return len(token) >= 32 and token in tokens(load_locks().get(norm(ADMIN_NO), {}))
+
 class H(BaseHTTPRequestHandler):
     def send(self, body, code=200, ctype='application/json', extra={}):
         if ctype == 'application/json': body = json.dumps(body, ensure_ascii=False)
-        b = body.encode('utf-8')
+        b = body if isinstance(body, bytes) else body.encode('utf-8')
         self.send_response(code)
         self.send_header('Content-Type', ctype + '; charset=utf-8')
         self.send_header('Content-Length', str(len(b)))
@@ -151,15 +181,24 @@ class H(BaseHTTPRequestHandler):
         return xff.split(',')[0].strip() if xff else self.client_address[0]
 
     def admin(self, pin=None):
+        # block a network after too many wrong PINs; the admin's own devices are never blocked
+        ip = self.headers.get('X-Forwarded-For', self.client_address[0]).split(',')[-1].strip()
+        count, at = wrong.get(ip, (0, 0))
+        if time.time() - at > BLOCK_SECONDS: count = 0
+        if count >= MAX_WRONG and not is_admin_device(self.headers.get('X-Device', '')):
+            self.send({'error': 'වැරදි PIN වැඩියි. විනාඩි 5කින් උත්සාහ කරන්න'}, 429)
+            return False
         ok = self.headers.get('X-Pin', '') == (pin or PIN)
-        if not ok:
+        if ok: wrong.pop(ip, None)
+        else:
+            wrong[ip] = [count + 1, time.time()]
             time.sleep(1)
             self.send({'error': 'PIN වැරදියි'}, 403)
         return ok
 
     def stores(self):
         no = norm(self.headers.get('X-User', ''))
-        if no not in {norm(n) for n in ALLOWED}:
+        if no not in {norm(n) for n in allowed()}:
             time.sleep(1)
             self.send({'error': 'stores only'}, 401)
             return False
@@ -170,11 +209,75 @@ class H(BaseHTTPRequestHandler):
             return False
         return True
 
+    def boss(self):
+        # admin panel: summary PIN, logged in as the admin, on an admin device
+        if not self.admin(summary_pin()): return False
+        ok = norm(self.headers.get('X-User', '')) == norm(ADMIN_NO) and is_admin_device(self.headers.get('X-Device', ''))
+        if not ok: self.send({'error': 'admin only'}, 401)
+        return ok
+
+    def admin_get(self, what):
+        if not self.boss(): return
+        with lock:
+            if what == 'pending':
+                return self.send(sorted(pending(all_rows(), load()), key=lambda r: r['date']))
+            if what == 'staff':
+                locks, last = load_locks(), {norm(x['no']): x['time'] for x in load_logins()}
+                return self.send([{'no': n, 'count': len(tokens(locks.get(norm(n), {}))), 'last': last.get(norm(n), ''),
+                                   'admin': norm(n) == norm(ADMIN_NO)} for n in allowed()])
+            if what == 'logins': return self.send(load_logins()[::-1])
+            if what == 'backup':
+                return self.send(load(), extra={'Content-Disposition': 'attachment; filename="backup.json"'})
+            if what == 'activity':
+                s = io.StringIO()
+                w = csv.writer(s)
+                keys = ['time', 'operator', 'no', 'item', 'back', 'date', 'kind']
+                w.writerow(keys)
+                for x in load():
+                    w.writerow([("'" + v) if isinstance(v, str) and v[:1] in ('=', '+', '-', '@') else v
+                                for v in (x.get(k, '') for k in keys)])
+                return self.send('\ufeff' + s.getvalue(), ctype='text/csv')
+        self.send({'error': 'not found'}, 404)
+
+    def admin_post(self, what):
+        if not self.boss(): return
+        d = json.loads(self.rfile.read(min(int(self.headers['Content-Length']), 1000)))
+        value = str(d.get('value', '')).strip().upper()
+        no = norm(value)
+        with lock:
+            locks, users = load_locks(), list(allowed())
+            if what == 'reset':
+                if no == norm(ADMIN_NO):  # keep the device that is doing the reset
+                    locks[no] = {'tokens': [self.headers.get('X-Device', '')]}
+                else:
+                    locks.pop(no, None)
+                save_locks(locks)
+            elif what == 'add' and re.fullmatch(r'[A-Z]+-\d+', value) and no not in map(norm, users):
+                write_json(USERS, users + [value])
+            elif what == 'remove' and no != norm(ADMIN_NO):
+                write_json(USERS, [n for n in users if norm(n) != no])
+                locks.pop(no, None); save_locks(locks)
+            elif what == 'pin' and re.fullmatch(r'\d{4,12}', value):
+                with open(os.path.join(DATA, 'summary_pin'), 'w', encoding='utf-8') as f: f.write(value)
+            else:
+                return self.send({'error': 'වැරදියි හෝ දැනටමත් තියෙනවා'}, 400)
+        self.send({'ok': True})
+
     def do_GET(self):
         u = urlparse(self.path)
+        if u.path == '/manifest.json': return self.send(MANIFEST)
+        if u.path in ('/icon-192.png', '/icon-512.png'):
+            return self.send(icon(int(u.path[6:9])), ctype='image/png')
+        if u.path == '/api/tool':
+            if not (self.admin() and self.stores()): return
+            flat = lambda v: re.sub(r'\s+', '', v).casefold()
+            q = flat(parse_qs(u.query).get('name', [''])[0])
+            with lock: items = pending(all_rows(), load())
+            return self.send([r for r in items if len(q) >= 2 and q in flat(r['item'])][:200])
         if u.path == '/':
             with open(os.path.join(BASE, 'index.html'), encoding='utf-8') as f:
                 return self.send(f.read(), ctype='text/html')
+        if u.path.startswith('/api/admin/'): return self.admin_get(u.path[11:])
         if u.path == '/api/items':
             if not (self.admin() and self.stores()): return
             no = norm(parse_qs(u.query).get('no', [''])[0])
@@ -195,22 +298,10 @@ class H(BaseHTTPRequestHandler):
                                 for v in (x.get(k, '') for k in keys)])
             return self.send('\ufeff' + s.getvalue(), ctype='text/csv',
                              extra={'Content-Disposition': 'attachment; filename="returned.csv"'})
-        if u.path == '/api/loginlog' and self.admin(summary_pin()):
-            with lock: return self.send(load_logins()[::-1])
-        if u.path == '/api/activity.csv' and self.admin(summary_pin()):
-            s = io.StringIO()
-            w = csv.writer(s)
-            keys = ['time', 'operator', 'no', 'item', 'back', 'date', 'kind']
-            w.writerow(keys)
-            with lock:
-                for x in load():
-                    w.writerow([("'" + v) if isinstance(v, str) and v[:1] in ('=', '+', '-', '@') else v
-                                for v in (x.get(k, '') for k in keys)])
-            return self.send('\ufeff' + s.getvalue(), ctype='text/csv',
-                             extra={'Content-Disposition': 'attachment; filename="activity.csv"'})
-        if u.path not in ('/api/summary', '/api/csv', '/api/loginlog', '/api/activity.csv'): self.send({'error': 'not found'}, 404)
+        if u.path not in ('/api/summary', '/api/csv'): self.send({'error': 'not found'}, 404)
 
     def do_POST(self):
+        if self.path.startswith('/api/admin/'): return self.admin_post(self.path[11:])
         if not self.admin(summary_pin() if self.path in ('/api/cut', '/api/undo') else PIN): return
         if self.path == '/api/login':
             if not self.stores(): return
@@ -229,7 +320,7 @@ class H(BaseHTTPRequestHandler):
                         locks[no] = {'tokens': mine + [token]}; save_locks(locks)
                         ok = True
                 if ok: log_login(raw_no, ip)
-            if ok: self.send({'ok': True})
+            if ok: self.send({'ok': True, 'admin': is_admin_device(token)})
             else:
                 time.sleep(1)
                 self.send({'error': err}, 409)

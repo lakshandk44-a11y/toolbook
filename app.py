@@ -189,8 +189,9 @@ class H(BaseHTTPRequestHandler):
         if count >= MAX_WRONG and not is_admin_device(self.headers.get('X-Device', '')):
             self.send({'error': 'වැරදි PIN වැඩියි. විනාඩි 5කින් උත්සාහ කරන්න'}, 429)
             return False
-        # while locked, people can log in but nothing else; the admin's devices are not affected
-        if os.path.exists(PAUSED) and self.path != '/api/login' and not is_admin_device(self.headers.get('X-Device', '')):
+        # while locked, people can log in but nothing else; only SGH-03 on an admin device is not affected
+        boss = norm(self.headers.get('X-User', '')) == norm(ADMIN_NO) and is_admin_device(self.headers.get('X-Device', ''))
+        if os.path.exists(PAUSED) and self.path != '/api/login' and not boss:
             self.send({'error': 'System එක තාවකාලිකව lock කරලා තියෙනවා'}, 423)
             return False
         ok = self.headers.get('X-Pin', '') == (pin or PIN)

@@ -25,6 +25,7 @@ LOCKS = os.path.join(DATA, 'device_locks.json')   # {employee_no: {"token": "...
 LOGINS = os.path.join(DATA, 'logins.json')        # [{"time":..,"no":..,"ip":..}] kept 14 days
 LOGIN_KEEP_DAYS = 14
 USERS = os.path.join(DATA, 'users.json')         # allowed numbers, once the admin edits them
+PAUSED = os.path.join(DATA, 'paused')            # exists while the admin has locked the system
 MAX_WRONG, BLOCK_SECONDS = 5, 300
 wrong = {}                                       # ip -> [count, last time]
 TZ = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
@@ -188,6 +189,10 @@ class H(BaseHTTPRequestHandler):
         if count >= MAX_WRONG and not is_admin_device(self.headers.get('X-Device', '')):
             self.send({'error': 'වැරදි PIN වැඩියි. විනාඩි 5කින් උත්සාහ කරන්න'}, 429)
             return False
+        # while locked, people can log in but nothing else; the admin's devices are not affected
+        if os.path.exists(PAUSED) and self.path != '/api/login' and not is_admin_device(self.headers.get('X-Device', '')):
+            self.send({'error': 'System එක තාවකාලිකව lock කරලා තියෙනවා'}, 423)
+            return False
         ok = self.headers.get('X-Pin', '') == (pin or PIN)
         if ok: wrong.pop(ip, None)
         else:
@@ -219,6 +224,7 @@ class H(BaseHTTPRequestHandler):
     def admin_get(self, what):
         if not self.boss(): return
         with lock:
+            if what == 'state': return self.send({'locked': os.path.exists(PAUSED)})
             if what == 'pending':
                 return self.send(sorted(pending(all_rows(), load()), key=lambda r: r['date']))
             if what == 'staff':
@@ -246,7 +252,10 @@ class H(BaseHTTPRequestHandler):
         no = norm(value)
         with lock:
             locks, users = load_locks(), list(allowed())
-            if what == 'reset':
+            if what == 'lock' and value in ('ON', 'OFF'):
+                if value == 'ON': open(PAUSED, 'w').close()
+                elif os.path.exists(PAUSED): os.remove(PAUSED)
+            elif what == 'reset':
                 if no == norm(ADMIN_NO):  # keep the device that is doing the reset
                     locks[no] = {'tokens': [self.headers.get('X-Device', '')]}
                 else:

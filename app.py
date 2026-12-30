@@ -17,8 +17,9 @@ def summary_pin():
 BOOKS = [('hand', 'HAND_TOOL_ISSUE_BOOK.xlsm'), ('power', 'Power_Tool_Book.xlsx')]
 # only these employee numbers may log in
 ALLOWED = ['GTH-174', 'SGH-05', 'GTS-30', 'GTX-09', 'SGH-03', 'TFH-23']
-# the admin's phone may log in as any allowed number
+# the admin's devices may log in as any allowed number
 ADMIN_NO = 'SGH-03'
+ADMIN_DEVICES = 2  # PC + phone
 LOCKS = os.path.join(DATA, 'device_locks.json')   # {employee_no: {"token": "..."}}
 LOGINS = os.path.join(DATA, 'logins.json')        # [{"time":..,"no":..,"ip":..}] kept 14 days
 LOGIN_KEEP_DAYS = 14
@@ -108,10 +109,14 @@ def load_locks():
 def save_locks(d):
     write_json(LOCKS, d)
 
+def tokens(entry):
+    # "tokens" is a list; older entries have a single "token"
+    return entry.get('tokens') or ([entry['token']] if entry.get('token') else [])
+
 def device_ok(locks, no, token):
-    # this number's own phone, or the admin's phone
+    # this number's own device, or one of the admin's devices
     if len(token) < 32: return False
-    return any(locks.get(k, {}).get('token') == token for k in (no, norm(ADMIN_NO)))
+    return any(token in tokens(locks.get(k, {})) for k in (no, norm(ADMIN_NO)))
 
 def load_logins():
     cutoff = (datetime.datetime.now(TZ) - datetime.timedelta(days=LOGIN_KEEP_DAYS)).strftime('%Y-%m-%d %H:%M:%S')
@@ -217,10 +222,11 @@ class H(BaseHTTPRequestHandler):
                 locks = load_locks()
                 ok = device_ok(locks, no, token)
                 if not ok and len(token) >= 32:
-                    if any(v.get('token') == token for v in locks.values()):
-                        err = 'phone'  # this phone already belongs to another number
-                    elif not locks.get(no, {}).get('token'):
-                        locks[no] = {'token': token}; save_locks(locks)  # first login binds both
+                    mine = tokens(locks.get(no, {}))
+                    if any(token in tokens(v) for v in locks.values()):
+                        err = 'phone'  # this device already belongs to another number
+                    elif len(mine) < (ADMIN_DEVICES if no == norm(ADMIN_NO) else 1):
+                        locks[no] = {'tokens': mine + [token]}; save_locks(locks)
                         ok = True
                 if ok: log_login(raw_no, ip)
             if ok: self.send({'ok': True})

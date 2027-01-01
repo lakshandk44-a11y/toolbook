@@ -38,6 +38,11 @@ input,select,textarea{border-radius:24px;padding:12px 18px;background:#ffffff18;
 nav{padding:6px;gap:4px;border-radius:40px;background:#0d1024f2;border:1px solid #ffffff22;box-shadow:0 10px 30px #0008}
 nav button{margin:0;background:none;box-shadow:none;border-radius:32px;color:#aab0cc;font-size:.68rem;font-weight:600}nav .on{transform:none;color:#fff}
 nav svg{display:block;margin:0 auto 2px;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hero{text-align:center;padding:26px 18px 22px}
+.ava{width:84px;height:84px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;font-size:2.3rem;font-weight:700;background:linear-gradient(135deg,#7c6cf0,#14b8a6);border:3px solid #ffffff55;box-shadow:0 10px 26px #0006,0 0 0 8px #ffffff12;animation:pop .5s}
+.hi{font-size:.75rem;letter-spacing:.22em;text-transform:uppercase;color:#a5b4d8}
+.who{font-size:2rem;font-weight:700;line-height:1.3;margin:2px 0 10px;overflow-wrap:anywhere}
+.meta{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}.meta .chip{margin:0;padding:6px 14px}
 </style>
 </head><body><div id="bg"></div><main id="v"></main><nav id="n"></nav><div id="o"></div><input id="cam" type="file" accept="image/*" capture="environment" hidden>
 <script>
@@ -58,8 +63,9 @@ const msgFor=L=>`🔔 *ORDER REQUEST*\n📅 ${S.today}\n━━━━━━━━
 const wa=L=>L.length?open('https://wa.me/?text='+encodeURIComponent(msgFor(L))):fail(Error('Nothing to order right now'));
 const card=(i,x)=>`<div class="g item row ${i.level==='ok'?'':'low'}"><span style="flex:3"><b>${esc(i.name)}</b><br>${facts(i)}</span><b class="count">${i.qty}</b><button data-a="edit" data-i="${x}">✏️</button></div>`;
 const list=only=>S.items.map((i,x)=>(only?i.level!=='ok':i.name.toLowerCase().includes(find.toLowerCase()))?card(i,x):'').join('')||'<div class="g">Nothing here</div>';
+const greet=()=>{const h=new Date().getHours();return h<12?'Good morning':h<17?'Good afternoon':'Good evening'};
 const V={
-Home:()=>`<div class="g">👋 Welcome<h2 style="margin:4px 0">${esc(S.me.name)}</h2>${esc(S.me.id)} · ${S.today}</div><div class="g"><button class="big" data-a="new">➕ Add Item</button></div><div class="g row"><button data-a="tab" data-t="Stock">📦 ${S.items.length} items</button><button data-a="tab" data-t="Low">🔔 ${need().length} low</button><button data-a="out">🚪 Log out</button></div>`,
+Home:()=>`<div class="g hero"><div class="ava">${esc(S.me.name.charAt(0).toUpperCase())}</div><div class="hi">${greet()}</div><div class="who">${esc(S.me.name)}</div><div class="meta"><span class="chip">🪪 ${esc(S.me.id)}</span><span class="chip">📅 ${new Date(S.today+'T00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span></div></div><div class="g"><button class="big" data-a="new">➕ Add Item</button></div><div class="g row"><button data-a="tab" data-t="Stock">📦 ${S.items.length} items</button><button data-a="tab" data-t="Low">🔔 ${need().length} low</button><button data-a="out">🚪 Log out</button></div>`,
 Stock:()=>`<div class="g"><input id="find" placeholder="🔍 Search item" value="${esc(find)}"></div><div id="list">${list()}</div>`,
 Low:()=>`<div class="g"><h3>🔔 ${need().length} to watch</h3>${S.me.admin?`<div class="row"><span style="flex:2">Days to get an order</span><input id="ld" type="number" value="${S.lead}"><button data-a="lead">Save</button></div>`:`Order takes about ${S.lead} days`}<div class="row"><button data-a="walow">💬 Send all</button><button data-a="csv">⬇️ Report</button></div></div>`+(need().map(lowCard).join('')||'<div class="g">Nothing is running low</div>')+`<div class="g"><button data-a="all">${showAll?'Hide':'Show'} other items</button></div>`+(showAll?S.items.filter(i=>i.level==='ok').map(lowCard).join(''):''),
 History:()=>`<div class="g"><input type="date" id="date" value="${date||S.today}"></div>`+(S.log.slice().reverse().map(l=>`<div class="g item"><b>${esc(l.name)} × ${l.qty}</b><br>${[l.type,l.date+' '+l.time,l.by,l.ref,l.site].filter(Boolean).map(v=>`<span class="chip">${esc(v)}</span>`).join('')}</div>`).join('')||'<div class="g">No records on this date</div>'),

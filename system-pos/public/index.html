@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>System POS</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1b1650">
+<style>
+:root{--fs:16px}*{box-sizing:border-box}html{font-size:var(--fs)}
+body{margin:0;min-height:100vh;font:1rem system-ui,sans-serif;color:#fff;background:linear-gradient(160deg,#1b1650,#5b2a86 55%,#0f766e) fixed;padding:calc(env(safe-area-inset-top) + 12px) 12px 100px}
+.g{background:#ffffff1f;border:1px solid #ffffff40;border-radius:22px;padding:14px;margin:0 auto 10px;max-width:520px;backdrop-filter:blur(14px);box-shadow:0 8px 24px #0004;animation:up .35s}
+@keyframes up{from{opacity:0;transform:translateY(16px)}}@keyframes pop{0%{transform:scale(0)}70%{transform:scale(1.15)}}@keyframes shake{25%,75%{transform:translateX(-10px)}50%{transform:translateX(10px)}}
+input,select,textarea{font:inherit;width:100%;padding:11px;margin:4px 0;border-radius:14px;border:1px solid #fff6;background:#fff;color:#17143a}
+button{font:inherit;font-weight:700;border:0;border-radius:16px;padding:12px 16px;margin:4px 2px;background:#ffd166;color:#221a4d;cursor:pointer;transition:transform .15s}button:active{transform:scale(.92)}
+.big{width:100%;font-size:1.3rem;padding:26px}.row{display:flex;gap:6px;align-items:center}.row>*{flex:1;min-width:0}
+nav{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);display:flex;max-width:520px;margin:auto}
+nav button{flex:1;background:#17143ae6;color:#fff;border-radius:50px;font-size:.75rem;padding:8px 2px}nav .on{background:#ffd166;color:#17143a;transform:translateY(-8px)}nav b{display:block;font-size:1.4rem}
+.low{background:#e11d4866}.ov{position:fixed;inset:0;background:#0b0826ee;overflow:auto;padding:24px 12px;text-align:center;z-index:5}
+.tick{font-size:5rem;animation:pop .6s}.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.slots button{aspect-ratio:1;background:#ffffff26;color:#fff;padding:0;overflow:hidden}
+img{width:100%;height:100%;object-fit:cover}.shake{animation:shake .4s}
+</style></head><body><main id="v"></main><nav id="n"></nav><div id="o"></div><input id="cam" type="file" accept="image/*" capture="environment" hidden>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let S,tab='Home',date='',rows=[['','']],photos=[],slot=0,msg='',key='',mr=null,find='';
+const device=localStorage.device||(localStorage.device=Date.now().toString(36)+Math.random().toString(36).slice(2));
+document.documentElement.style.setProperty('--fs',localStorage.fs||'16px');
+async function api(n,b={}){const r=await fetch('/api/'+n,{method:'POST',headers:{authorization:localStorage.token||''},body:JSON.stringify(b)}).catch(()=>{throw Error('No connection')});const j=await r.json();if(r.status===401){delete localStorage.token;login()}if(!r.ok)throw Error(j.error);return j}
+const fail=e=>{over(`<div class="g shake">⚠️<h3>${esc(e.message)}</h3><button data-a="close">OK</button></div>`)};
+const over=h=>$('#o').innerHTML=h?`<div class="ov">${h}</div>`:'';
+async function load(){try{S=await api('state',{date});draw()}catch(e){if(localStorage.token)fail(e)}}
+function login(){$('#n').innerHTML='';over('');$('#v').innerHTML='<div class="g" style="margin-top:12vh;text-align:center"><div class="tick">🛒</div><h1>System POS</h1><input id="u" placeholder="Username (SGH-03)" autocapitalize="characters"><input id="p" type="password" placeholder="Password"><button class="big" data-a="login">Log in</button></div>'}
+const card=(i,x)=>`<div class="g row ${i.qty<=i.min?'low':''}"><span style="flex:3"><b>${esc(i.name)}</b><br>Warn at ${i.min}</span><b style="font-size:1.5rem">${i.qty}</b><button data-a="edit" data-i="${x}">✏️</button></div>`;
+const list=only=>S.items.map((i,x)=>(only?i.qty<=i.min:i.name.toLowerCase().includes(find.toLowerCase()))?card(i,x):'').join('')||'<div class="g">Nothing here</div>';
+const V={
+Home:()=>`<div class="g">👋 Welcome<h2 style="margin:4px 0">${esc(S.me.name)}</h2>${esc(S.me.id)} · ${S.today}</div><div class="g"><button class="big" data-a="new">➕ Add Item</button></div><div class="g row"><button data-a="tab" data-t="Stock">📦 ${S.items.length} items</button><button data-a="tab" data-t="Low">🔔 ${S.items.filter(i=>i.qty<=i.min).length} low</button></div>`,
+Stock:()=>`<div class="g"><input id="find" placeholder="🔍 Search item" value="${esc(find)}"></div><div id="list">${list()}</div>`,
+Low:()=>`<div class="g row"><button data-a="csv">⬇️ Report</button><button data-a="walow">💬 WhatsApp</button></div>${list(true)}`,
+History:()=>`<div class="g"><input type="date" id="date" value="${date||S.today}"></div>`+(S.log.slice().reverse().map(l=>`<div class="g"><b>${esc(l.name)}</b> · ${l.type} ${l.qty}<br>${l.date} ${l.time} · ${esc(l.by)} ${esc(l.ref)} ${esc(l.site)}</div>`).join('')||'<div class="g">No records on this date</div>'),
+Settings:()=>`<div class="g">🔠 Font size<div class="row">${[14,16,19].map((f,i)=>`<button data-a="font" data-f="${f}px">${['Small','Medium','Large'][i]}</button>`).join('')}</div></div>
+<div class="g">📋 <b>MR paste</b><input type="date" id="md" value="${S.today}"><textarea id="mr" rows="5" placeholder="MR No, Site, Item, Qty (copy from Excel)"></textarea><button data-a="check">Check rows</button><div id="mres"></div></div>
+${S.me.admin?`<div class="g">👑 <b>Admin</b>${S.users.map(u=>`<div class="row"><span>${esc(u.id)} ${esc(u.name)}</span>${u.locked?`<button data-a="unlock" data-id="${esc(u.id)}">Reset phone</button>`:''}</div>`).join('')}<input id="ni" placeholder="New username"><input id="nn" placeholder="Name"><input id="np" placeholder="Password"><button data-a="adduser">Add user</button></div>`:''}<div class="g"><button data-a="out">🚪 Log out</button></div>`};
+function draw(){$('#v').innerHTML=V[tab]();$('#n').innerHTML=[['Home','🏠'],['Stock','📦'],['Low','🔔'],['History','📅'],['Settings','⚙️']].map(([t,i])=>`<button class="${t===tab?'on':''}" data-a="tab" data-t="${t}"><b>${i}</b>${t}</button>`).join('')}
+const form=()=>over(`<div class="g"><h2>Add Item</h2>📅 ${S.today}<datalist id="names">${S.items.map(i=>`<option value="${esc(i.name)}">`).join('')}</datalist>${rows.map((r,x)=>`<div class="row"><input style="flex:3" list="names" placeholder="Item name" data-r="${x}" data-c="0" value="${esc(r[0])}"><input type="number" inputmode="decimal" placeholder="Qty" data-r="${x}" data-c="1" value="${esc(r[1])}"></div>`).join('')}<button data-a="more">＋ Row</button><button data-a="save">💾 Save</button><button data-a="close">✖</button></div>`);
+const shots=()=>over(`<div class="g"><h3>📷 Verify photos</h3><div class="slots">${[0,1,2,3,4,5].map(i=>`<button data-a="shot" data-i="${i}">${photos[i]?`<img src="${photos[i].url}">`:'＋'}</button>`).join('')}</div>${photos.some(Boolean)?'<button class="big" data-a="send">📤 Send</button><button data-a="gallery">⬇️ Save photos to phone</button>':''}<button data-a="close">Finish</button></div>`);
+async function share(data){try{if(!navigator.share||(data.files&&!navigator.canShare(data)))throw Error('This browser cannot share. Open with the https link in Chrome.');await navigator.share(data)}catch(e){if(e.name!=='AbortError')fail(e)}}
+const lowText=()=>'Low stock '+S.today+'\n'+S.items.filter(i=>i.qty<=i.min).map(i=>`${i.name}: ${i.qty} left`).join('\n');
+const A={
+ async login(){const r=await api('login',{id:$('#u').value,pass:$('#p').value,device});localStorage.token=r.token;tab='Home';over('');load()},
+ tab(d){tab=d.t;date='';load()},close(){over('')},font(d){localStorage.fs=d.f;document.documentElement.style.setProperty('--fs',d.f)},
+ new(){rows=[['','']];key=Date.now()+device;form()},more(){rows.push(['','']);form()},
+ async save(){const good=rows.filter(r=>r[0].trim()&&r[1]>0);await api('receive',{key,rows:good.map(r=>({name:r[0],qty:r[1]}))});
+  msg=`📦 Items received\n${good.map(r=>`• ${r[0].trim()} : ${r[1]}`).join('\n')}\n\n✅ Received by Stores\n👤 ${S.me.name} (${S.me.id})\n📅 ${new Date().toLocaleString('en-GB')}`;photos=[];await load();over('<div class="g"><div class="tick">✅</div><h2>Saved OK</h2><button class="big" data-a="first">OK</button></div>')},
+ first(){slot=0;shots();$('#cam').click()},shot(d){slot=+d.i;$('#cam').click()},
+ keep(){shots()},drop(){delete photos[slot];shots();$('#cam').click()},
+ gallery(){photos.filter(Boolean).forEach((p,i)=>{const a=document.createElement('a');a.href=p.url;a.download='goods_'+S.today+'_'+(i+1)+'.jpg';a.click()})},
+ send(){navigator.clipboard?.writeText(msg).catch(()=>{});share({files:photos.filter(Boolean).map(p=>p.file),text:msg})},
+ edit(d){const i=S.items[d.i];over(`<div class="g" id="box"><h3>🔒 ${esc(i.name)}</h3><input id="en" value="${esc(i.name)}" aria-label="Name"><input id="eq" type="number" value="${i.qty}" aria-label="Qty"><input id="em" type="number" value="${i.min}" aria-label="Warn at"><input id="pin" type="password" inputmode="numeric" placeholder="PIN"><div id="er"></div><button data-a="change" data-i="${d.i}">Save</button><button data-a="change" data-i="${d.i}" data-rm="1">🗑 Delete</button><button data-a="close">✖</button></div>`)},
+ async change(d){try{await api('edit',{old:S.items[d.i].name,name:$('#en').value,qty:$('#eq').value,min:$('#em').value,pin:$('#pin').value,remove:!!d.rm});over('');load()}catch(e){$('#er').textContent=e.message;const b=$('#box');b.classList.remove('shake');b.offsetWidth;b.classList.add('shake')}},
+ csv(){const q=v=>'"'+String(v).replace(/^([=+\-@])/,"'$1").replace(/"/g,'""')+'"';const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeffItem,Qty,Warn at\n'+S.items.filter(i=>i.qty<=i.min).map(i=>[i.name,i.qty,i.min].map(q).join()).join('\n')]));a.download='low_stock_'+S.today+'.csv';a.click()},
+ walow(){open('https://wa.me/?text='+encodeURIComponent(lowText()))},
+ async check(){let L=$('#mr').value.split('\n').filter(x=>x.trim()).map(x=>x.split(x.includes('\t')?'\t':','));if(L[0]&&/qty/i.test(L[0].join()))L=L.slice(1);mr={rows:L,date:$('#md').value};const r=await api('mr',{...mr,dry:true});$('#mres').innerHTML=L.map((x,i)=>`<div>${esc(x.join(' | '))} → <b>${r.result[i]}</b></div>`).join('')+'<button data-a="apply">Take OK rows from stock</button>'},
+ async apply(){if(!mr)return;const r=await api('mr',mr);mr=null;await load();over(`<div class="g"><div class="tick">✅</div><h3>${r.result.filter(x=>x==='OK').length} rows saved</h3><button data-a="close">OK</button></div>`)},
+ async adduser(){await api('adduser',{id:$('#ni').value,name:$('#nn').value,pass:$('#np').value});load()},
+ async unlock(d){await api('unlock',{id:d.id});load()},
+ out(){delete localStorage.token;login()}};
+let busy=false;
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||busy)return;busy=true;try{const r=A[b.dataset.a](b.dataset);if(r)await r}catch(x){fail(x)}busy=false});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.r)rows[t.dataset.r][t.dataset.c]=t.value;if(t.id==='find'){find=t.value;$('#list').innerHTML=list()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='date'){date=t.value;load()}if(t.id==='cam'&&t.files[0]){const file=t.files[0],url=URL.createObjectURL(file);photos[slot]={file,url};t.value='';over(`<div class="g"><img src="${url}" style="height:auto"><h3>Is this photo right?</h3><button data-a="keep">✔ Yes</button><button data-a="drop">✖ Retake</button></div>`)}});
+localStorage.token?load():login();
+</script></body></html>

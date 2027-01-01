@@ -2,8 +2,10 @@ const http=require('http'),fs=require('fs'),crypto=require('crypto');
 const DIR=__dirname,DB=DIR+'/data/db.json',PIN=process.env.DELETE_PIN||'2331';
 fs.mkdirSync(DIR+'/data/backup',{recursive:true});
 const hash=(p,s)=>crypto.scryptSync(p,s,32).toString('hex');
-const user=(id,name,pass,admin)=>{const salt=crypto.randomBytes(8).toString('hex');return{id,name,salt,hash:hash(pass,salt),admin,device:'',token:''}};
+const user=(id,name,pass,admin)=>{const salt=crypto.randomBytes(8).toString('hex');return{id,name,salt,hash:hash(pass,salt),admin,devices:[],sessions:{}}};
 let db=fs.existsSync(DB)?JSON.parse(fs.readFileSync(DB)):{users:[user('SGH-03','Lakshan',process.env.FIRST_PASS||'2027',true)],items:[],log:[],done:[]};
+for(const u of db.users){u.devices=u.devices||(u.device?[u.device]:[]);u.sessions=u.sessions||{};delete u.device;delete u.token}
+const norm=v=>{const t=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,''),m=t.match(/^([A-Z]+)(\d+)$/);return m?m[1]+'-'+String(+m[2]).padStart(2,'0'):t};
 const save=()=>{fs.writeFileSync(DB+'.tmp',JSON.stringify(db));fs.renameSync(DB+'.tmp',DB)};
 const day=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Colombo'});
 const time=()=>new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo',hour:'2-digit',minute:'2-digit'});
@@ -18,7 +20,7 @@ const bad=k=>{const f=fails[k]||{n:0,t:0};fails[k]={n:Date.now()-f.t>6e5?1:f.n+1
 const pin=(b,u)=>{guard('pin'+u.id);if(b.pin!==PIN){bad('pin'+u.id);throw Error('Wrong PIN')}delete fails['pin'+u.id]};
 const line=(u,type,ref,site,name,qty,date)=>db.log.push({type,ref,site,name,qty,date,time:time(),by:u.name,uid:u.id});
 const api={
- state:(b,u)=>({me:{id:u.id,name:u.name,admin:u.admin},today:day(),items:db.items,log:db.log.filter(l=>l.date===(b.date||day())),users:u.admin?db.users.map(x=>({id:x.id,name:x.name,locked:!!x.device})):[]}),
+ state:(b,u)=>({me:{id:u.id,name:u.name,admin:u.admin},today:day(),items:db.items,log:db.log.filter(l=>l.date===(b.date||day())),users:u.admin?db.users.map(x=>({id:x.id,name:x.name,locked:x.devices.length>0})):[]}),
  receive(b,u){if(db.done.includes(b.key))return{};
   const rows=b.rows.map(r=>({name:String(r.name).trim(),qty:num(r.qty)})).filter(r=>r.name&&r.qty>0);must(rows.length,'Add an item and qty');
   for(const r of rows){let i=find(r.name);if(!i)db.items.push(i={name:r.name,qty:0,min:0});i.qty+=r.qty;line(u,'IN','','',i.name,r.qty,day())}
@@ -34,13 +36,16 @@ const api={
   const n=String(b.name).trim(),o=find(n);must(n&&(!o||o===i),'Use another name');
   const qty=num(b.qty),min=num(b.min),old=i.name;db.log.forEach(l=>{if(l.name===old)l.name=n});
   if(qty!==i.qty)line(u,'EDIT','','',n,qty-i.qty,day());Object.assign(i,{name:n,qty,min});return{}},
- adduser(b,u){must(u.admin,'Admin only');const id=String(b.id).trim().toUpperCase();must(id&&b.name&&String(b.pass).length>=4,'Fill all, password 4+');must(!db.users.some(x=>x.id===id),'Already there');db.users.push(user(id,String(b.name),String(b.pass),false));return{}},
- unlock(b,u){must(u.admin,'Admin only');const x=db.users.find(x=>x.id===b.id);must(x,'No user');x.device=x.token='';return{}}
+ adduser(b,u){must(u.admin,'Admin only');const id=norm(b.id);must(id&&b.name&&String(b.pass).length>=4,'Fill all, password 4+');must(!db.users.some(x=>x.id===id),'Already there');db.users.push(user(id,String(b.name),String(b.pass),false));return{}},
+ unlock(b,u){must(u.admin,'Admin only');const x=db.users.find(x=>x.id===b.id);must(x,'No user');x.devices=[];x.sessions={};return{}}
 };
-function login(b){const id=String(b.id).trim().toUpperCase();guard(id);const u=db.users.find(x=>x.id===id);
+function login(b){const id=norm(b.id),d=String(b.device||'');guard(id);const u=db.users.find(x=>x.id===id);
  if(!u||hash(String(b.pass),u.salt)!==u.hash){bad(id);throw Error('Wrong username or password')}
- must(!u.device||u.device===b.device,'This user is locked to another phone');
- delete fails[id];u.device=String(b.device);u.token=crypto.randomBytes(24).toString('hex');return{token:u.token}}
+ must(d,'No device id');
+ // The admin's own phone and PC may open any account; everyone else is tied to one device
+ const boss=db.users.some(x=>x.admin&&x.devices.includes(d));
+ if(!boss&&!u.devices.includes(d)){must(u.devices.length<(u.admin?2:1),'This user is locked to another device');u.devices.push(d)}
+ delete fails[id];const token=crypto.randomBytes(24).toString('hex');u.sessions[d]=token;return{token}}
 const types={'/':['index.html','text/html'],'/manifest.json':['manifest.json','application/json'],'/icon.svg':['icon.svg','image/svg+xml']};
 http.createServer((q,s)=>{
  const f=types[q.url.split('?')[0]];
@@ -49,7 +54,7 @@ http.createServer((q,s)=>{
  if(q.method!=='POST'||!(name==='login'||Object.hasOwn(api,name))){s.writeHead(404);return s.end()}
  let body='';q.on('data',d=>{body+=d;if(body.length>2e5)q.destroy()});
  q.on('end',()=>{let code=200,out;try{const b=JSON.parse(body||'{}');
-   if(name==='login')out=login(b);else{const t=q.headers.authorization,u=db.users.find(x=>t&&x.token===t);if(!u){code=401;throw Error('Please log in')}out=api[name](b,u)}
+   if(name==='login')out=login(b);else{const t=q.headers.authorization,u=db.users.find(x=>t&&Object.values(x.sessions).includes(t));if(!u){code=401;throw Error('Please log in')}out=api[name](b,u)}
    if(name!=='state')save()}catch(e){if(code===200)code=400;out={error:e.message}}
   s.writeHead(code,{'content-type':'application/json'});s.end(JSON.stringify(out))})
 }).listen(process.env.PORT||3400,'127.0.0.1');

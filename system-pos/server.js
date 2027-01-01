@@ -21,15 +21,27 @@ const bad=k=>{const f=fails[k]||{n:0,t:0};fails[k]={n:Date.now()-f.t>6e5?1:f.n+1
 const pin=(b,u)=>{guard('pin'+u.id);if(b.pin!==PIN){bad('pin'+u.id);throw Error('Wrong PIN')}delete fails['pin'+u.id]};
 const line=(u,type,ref,site,name,qty,date)=>db.log.push({type,ref,site,name,qty,date,time:time(),by:u.name,uid:u.id});
 // Average daily use from MR issues in the last 30 days (never divided by less than 3 days)
-function plan(i,lead){const t=Date.parse(day()),out=db.log.map(l=>({l,age:(t-Date.parse(l.date))/864e5})).filter(x=>x.l.type==='OUT'&&x.l.name===i.name&&x.age>=0&&x.age<30);
+function plan(i,lead){const t=Date.parse(day()),out=db.log.map(l=>({l,age:(t-Date.parse(l.date))/864e5})).filter(x=>(x.l.type==='OUT'||x.l.type==='OLD')&&x.l.name===i.name&&x.age>=0&&x.age<30);
  const span=Math.max(3,...out.map(x=>x.age+1)),use=out.length?out.reduce((a,x)=>a+x.l.qty,0)/span:(i.daily||0);
  const days=use?Math.floor(i.qty/use):null,min=i.min||0;
  const level=i.qty<=0?'out':(i.qty<=min||(days!==null&&days<=lead))?'order':((min&&i.qty<=min*1.5)||(days!==null&&days<=lead*2))?'soon':'ok';
  return{...i,use:Math.round(use*10)/10,days,level,manual:!out.length&&!!i.daily}}
+const CATALOG=fs.existsSync(DIR+'/catalog.json')?JSON.parse(fs.readFileSync(DIR+'/catalog.json')):[];
+const clean=v=>String(v||'').replace(/\s+/g,' ').trim(),key=v=>clean(v).toLowerCase();
+const sinceOf=i=>i.since||(db.log.find(l=>l.name===i.name&&l.type==='IN')||{}).date||'';
+// Reads rows copied from the MR workbook: Item No, Description, Quantity, Project, MR, Remark, Officer
+function parseMR(text){const rows=new Map();let bad=0;
+ for(const line of String(text).split(/\r?\n/)){if(!line.trim())continue;const c=line.split('\t').map(x=>x.trim().replace(/^"([\s\S]*)"$/,'$1').replace(/""/g,'"')),p=c.findIndex(x=>/^PC\d+/i.test(x));
+  if(p<2){if(!/item description/i.test(line))bad++;continue}
+  const name=clean(c[p-2]),m=c[p-1].replace(/,/g,'').match(/^(\d*\.?\d+)\s*([a-z]*)$/i);
+  if(!name||!m){bad++;continue}
+  const qty=/^(g|ml)$/i.test(m[2])?m[1]/1000:Number(m[1]),ref=c[p+1]||'-',k=ref+'|'+key(name);
+  if(rows.has(k))rows.get(k).qty+=qty;else rows.set(k,{ref,name,qty,site:c[p+2]||'',officer:c[p+3]||''})}
+ return{rows:[...rows.values()],bad}}
 const api={
  plan(b){const i=find(b.name);must(i,'Item not found');i.min=num(b.min);i.daily=num(b.daily);return{}},
  lead(b,u,c){must(c.admin,'Admin only');db.lead=Math.max(1,num(b.days));return{}},
- state:(b,u,c)=>({me:{id:u.id,name:u.name,admin:c.admin},theme:db.theme||'bubbles',today:day(),lead:db.lead||7,items:db.items.map(i=>plan(i,db.lead||7)),log:db.log.filter(l=>l.date===(b.date||day())),
+ state:(b,u,c)=>({me:{id:u.id,name:u.name,admin:c.admin},theme:db.theme||'bubbles',today:day(),lead:db.lead||7,catalog:[...CATALOG,...(db.catalog||[])],items:db.items.map(i=>plan(i,db.lead||7)),log:db.log.filter(l=>l.date===(b.date||day())),
   users:c.admin?db.users.map(x=>({id:x.id,name:x.name,admin:x.admin,devices:x.devices.map(d=>({id:d,here:d===c.device,...(x.info||{})[d]}))})):[]}),
  elevate(b,u,c){guard('adm'+u.id);if(b.pin!==ADMIN_PIN){bad('adm'+u.id);throw Error('Wrong admin PIN')}grants[c.token]=Date.now()+6e5;return{}},
  theme(b,u,c){must(c.admin,'Admin only');must(THEMES.includes(b.theme),'Unknown theme');db.theme=b.theme;return{}},
@@ -38,19 +50,26 @@ const api={
  backup(b,u,c){must(c.admin,'Admin only');return{items:db.items,log:db.log}},
  receive(b,u){if(db.done.includes(b.key))return{};
   const rows=b.rows.map(r=>({name:String(r.name).trim(),qty:num(r.qty)})).filter(r=>r.name&&r.qty>0);must(rows.length,'Add an item and qty');
-  for(const r of rows){let i=find(r.name);if(!i)db.items.push(i={name:r.name,qty:0,min:0});i.qty+=r.qty;line(u,'IN','','',i.name,r.qty,day())}
+  for(const r of rows){let i=find(r.name);if(!i)db.items.push(i={name:r.name,qty:0,min:0,since:day()});i.since=sinceOf(i)||day();i.qty+=r.qty;line(u,'IN','','',i.name,r.qty,day())}
   db.done=[...db.done,b.key].slice(-500);return{}},
- mr(b,u,c){must(c.admin,'Admin only');const left={};const date=b.date||day();
-  const result=b.rows.map(r=>{const[ref,site,name,q]=r.map(x=>String(x||'').trim()),qty=Number(q),i=find(name);
-   if(!ref||!(qty>0))return'Bad row';if(!i)return'Unknown item';
-   if(db.log.some(l=>l.type==='OUT'&&l.ref===ref&&l.site===site&&l.name===i.name))return'Already entered';
-   left[i.name]??=i.qty;if(qty>left[i.name])return'Not enough stock';left[i.name]-=qty;
-   if(!b.dry){i.qty-=qty;line(u,'OUT',ref,site,i.name,qty,date)}return'OK'});return{result}},
+ mr(b,u,c){must(c.admin,'Admin only');const date=String(b.date||day());must(/^\d{4}-\d\d-\d\d$/.test(date)&&date<=day(),'Check the MR date');
+  const{rows,bad}=parseMR(b.text),links={};for(const[k,v]of Object.entries(b.links||{}))if(find(v))links[key(k)]=find(v).name;
+  const alias={...db.alias,...links},left={},out=[];
+  for(const r of rows){const i=find(r.name)||find(alias[key(r.name)]||'');
+   if(!i){out.push({...r,status:'none'});continue}
+   const had=db.log.filter(l=>(l.type==='OUT'||l.type==='OLD')&&l.date===date&&l.ref===r.ref&&l.name===i.name&&key(l.from)===key(r.name)).reduce((t,l)=>t+l.qty,0),qty=+(r.qty-had).toFixed(3);
+   const old=date<sinceOf(i);left[i.name]??=i.qty;
+   const status=qty<=0?'done':old?'old':qty>left[i.name]?'short':'ok';
+   if(status==='ok')left[i.name]-=qty;
+   if(!b.dry&&(status==='ok'||status==='old')){if(status==='ok')i.qty=+(i.qty-qty).toFixed(3);line(u,status==='ok'?'OUT':'OLD',r.ref,r.site,i.name,qty,date);Object.assign(db.log.at(-1),{from:r.name,officer:r.officer})}
+   out.push({...r,item:i.name,qty:qty>0?qty:r.qty,status})}
+  if(!b.dry){db.alias=alias;const known=new Set([...CATALOG,...(db.catalog||[])].map(key));db.catalog=[...(db.catalog||[]),...rows.map(r=>r.name).filter(n=>!known.has(key(n))&&known.add(key(n)))]}
+  return{rows:out,bad}},
  edit(b,u){pin(b,u);const i=find(b.old);must(i,'Item not found');
   if(b.remove){db.items.splice(db.items.indexOf(i),1);return{}}
   const n=String(b.name).trim(),o=find(n);must(n&&(!o||o===i),'Use another name');
   const qty=num(b.qty),min=num(b.min),old=i.name;db.log.forEach(l=>{if(l.name===old)l.name=n});
-  if(qty!==i.qty)line(u,'EDIT','','',n,qty-i.qty,day());Object.assign(i,{name:n,qty,min});return{}},
+  if(qty!==i.qty)line(u,'EDIT','','',n,qty-i.qty,day());if(qty!==i.qty)i.since=day();for(const k in db.alias||{})if(db.alias[k]===old)db.alias[k]=n;Object.assign(i,{name:n,qty,min});return{}},
  adduser(b,u,c){must(c.admin,'Admin only');const id=norm(b.id);must(id&&b.name&&String(b.pass).length>=4,'Fill all, password 4+');must(!db.users.some(x=>x.id===id),'Already there');db.users.push(user(id,String(b.name),String(b.pass),false));return{}},
  unlock(b,u,c){must(c.admin,'Admin only');const x=person(u,b.id);x.devices=x.devices.filter(d=>d!==b.device);delete x.sessions[b.device];return{}}
 };

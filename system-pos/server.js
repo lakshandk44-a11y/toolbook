@@ -20,8 +20,16 @@ function guard(k){const f=fails[k];must(!f||f.n<5||Date.now()-f.t>6e5,'Too many 
 const bad=k=>{const f=fails[k]||{n:0,t:0};fails[k]={n:Date.now()-f.t>6e5?1:f.n+1,t:Date.now()}};
 const pin=(b,u)=>{guard('pin'+u.id);if(b.pin!==PIN){bad('pin'+u.id);throw Error('Wrong PIN')}delete fails['pin'+u.id]};
 const line=(u,type,ref,site,name,qty,date)=>db.log.push({type,ref,site,name,qty,date,time:time(),by:u.name,uid:u.id});
+// Average daily use from MR issues in the last 30 days (never divided by less than 3 days)
+function plan(i,lead){const t=Date.parse(day()),out=db.log.map(l=>({l,age:(t-Date.parse(l.date))/864e5})).filter(x=>x.l.type==='OUT'&&x.l.name===i.name&&x.age>=0&&x.age<30);
+ const span=Math.max(3,...out.map(x=>x.age+1)),use=out.length?out.reduce((a,x)=>a+x.l.qty,0)/span:(i.daily||0);
+ const days=use?Math.floor(i.qty/use):null,min=i.min||0;
+ const level=i.qty<=0?'out':(i.qty<=min||(days!==null&&days<=lead))?'order':((min&&i.qty<=min*1.5)||(days!==null&&days<=lead*2))?'soon':'ok';
+ return{...i,use:Math.round(use*10)/10,days,level,manual:!out.length&&!!i.daily}}
 const api={
- state:(b,u,c)=>({me:{id:u.id,name:u.name,admin:c.admin},theme:db.theme||'bubbles',today:day(),items:db.items,log:db.log.filter(l=>l.date===(b.date||day())),
+ plan(b){const i=find(b.name);must(i,'Item not found');i.min=num(b.min);i.daily=num(b.daily);return{}},
+ lead(b,u,c){must(c.admin,'Admin only');db.lead=Math.max(1,num(b.days));return{}},
+ state:(b,u,c)=>({me:{id:u.id,name:u.name,admin:c.admin},theme:db.theme||'bubbles',today:day(),lead:db.lead||7,items:db.items.map(i=>plan(i,db.lead||7)),log:db.log.filter(l=>l.date===(b.date||day())),
   users:c.admin?db.users.map(x=>({id:x.id,name:x.name,admin:x.admin,devices:x.devices.map(d=>({id:d,here:d===c.device,...(x.info||{})[d]}))})):[]}),
  elevate(b,u,c){guard('adm'+u.id);if(b.pin!==ADMIN_PIN){bad('adm'+u.id);throw Error('Wrong admin PIN')}grants[c.token]=Date.now()+6e5;return{}},
  theme(b,u,c){must(c.admin,'Admin only');must(THEMES.includes(b.theme),'Unknown theme');db.theme=b.theme;return{}},

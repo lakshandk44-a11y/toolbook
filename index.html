@@ -75,9 +75,30 @@ h2.hand,h2.power{border-color:var(--k);color:var(--k)}
 button.locked{background:#be123c}
 .late{color:#ff8fa3;font-weight:600}
 #newNo,#newPin{width:min(60%,260px)}
+
+/* app look */
+body{max-width:640px;padding:14px 14px 110px;background:linear-gradient(160deg,#0b1030,#2a1a5e 55%,#0f5e66) fixed;min-height:100dvh}
+body::before,body::after,.bubbles{display:none}
+header{display:flex;gap:10px;justify-content:center;align-items:center;font:800 1.35rem 'Baloo 2',sans-serif;margin:2px 0 14px}
+#hero{text-align:center;padding:24px 16px 20px;border-radius:32px;background:linear-gradient(145deg,#ffffff24,#ffffff0d);border:1px solid #ffffff30;box-shadow:inset 0 1px 0 #ffffff45,0 12px 30px #0005;margin-bottom:14px;animation:up .45s}
+.ava{width:82px;height:82px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;font-size:36px;font-weight:600;background:linear-gradient(135deg,#7c6cf0,#14b8a6);border:3px solid #ffffff55;box-shadow:0 0 0 8px #ffffff12,0 10px 26px #0006;animation:pop .5s}
+.hi{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:#a5b4d8}.who{font-size:31px;font-weight:600;line-height:1.3;margin:2px 0 10px}
+.chip{display:inline-block;margin:4px;padding:5px 14px;border-radius:50px;font-size:13px;background:#ffffff1c;border:1px solid #ffffff2c}
+#s,#login{animation:up .4s}#s{padding:18px 12px;border-radius:32px;background:#ffffff10;border:1px solid #ffffff22}
+#no,#tool{width:100%;margin-bottom:8px}#bFind,#bTool{width:100%}#tf{margin-top:16px}
+.c,h2{animation:up .35s both}@keyframes up{from{opacity:0;transform:translateY(16px)}}
+nav{position:fixed;z-index:10;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:620px;margin:auto;padding:6px;gap:4px;border-radius:38px;background:#0d1024f2;border:1px solid #ffffff22;box-shadow:0 12px 32px #0009}
+nav button{flex:1;padding:8px 2px;font-size:11px;background:none;box-shadow:none;color:#aab0cc;border-radius:32px}
+nav button.on{background:linear-gradient(110deg,#7c6cf0,#14b8a6);color:#fff}
+nav button::before{content:"";display:block;width:22px;height:22px;margin:0 auto 3px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+#bHome{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11l9-8 9 8M5 10v10h14V10'/%3E%3C/svg%3E")}#bSum{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 3h14v18H5zM9 8h6M9 12h6M9 16h4'/%3E%3C/svg%3E")}#menuBtn{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4'/%3E%3C/svg%3E")}#bOut{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 4H5v16h5M14 8l4 4-4 4M18 12H9'/%3E%3C/svg%3E")}
+#menuBtn:not(.on){box-shadow:none}#menuBtn{position:static;width:auto;height:auto;display:block;font-size:11px;line-height:normal}
+.ov{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:20px;background:#070a1ccc;backdrop-filter:blur(6px)}
+.sheet{width:min(100%,340px);text-align:center;padding:24px 20px;border-radius:32px;background:linear-gradient(160deg,#2b2f63,#151a36);border:1px solid #ffffff33;box-shadow:0 24px 60px #000a;animation:pop .35s cubic-bezier(.2,1.4,.5,1)}
+.sheet .ic{font-size:40px}.sheet p{white-space:pre-line;overflow-wrap:anywhere}.sheet input{width:100%;text-align:center;margin-bottom:12px}
+.acts{display:flex;gap:10px}.acts button{flex:1}.acts .ghost{background:#ffffff1c;box-shadow:none}
 </style>
 <div class="bubbles" aria-hidden="true"></div>
-<button id="menuBtn" hidden onclick="adminPanel()" aria-label="Admin Panel">⚙</button>
 <form id="login" novalidate>
 <div class="logo">🧰</div>
 <h1>Tool Book</h1>
@@ -88,8 +109,9 @@ button.locked{background:#be123c}
 <p id="err" role="alert"></p>
 </form>
 <div id="app" hidden>
-<h1>🧰 Tool Book</h1>
-<nav><button id="bHome" onclick="home()"></button><button id="bSum" onclick="spin='';summary()"></button></nav>
+<header><span>🧰</span> Tool Book</header>
+<section id="hero"></section>
+<nav><button id="bHome" onclick="home()"></button><button id="bSum" onclick="spin='';summary()"></button><button id="menuBtn" hidden onclick="mark('menuBtn');adminPanel()">Admin</button><button id="bOut" onclick="location.reload()">Log out</button></nav>
 <div id="s"><p id="hint"></p>
 <input id="no" placeholder="GTP-165" autocomplete="off"> <button id="bFind" onclick="find()"></button>
 <div id="tf"><input id="tool" autocomplete="off"> <button id="bTool" onclick="findTool()"></button></div></div>
@@ -126,8 +148,19 @@ const fmtNo=v=>{const s=v.trim().toUpperCase(),m=s.match(/^([A-Z]+)[^A-Z0-9]*(\d
 let lpw='',luser='',spin='',q='';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let pin='',list=[];
-function askPin(){if(!pin)pin=prompt(t('pin'))||'';return pin}
-function askSum(){if(!spin)spin=prompt(t('spin'))||'';return spin}
+function ui(msg,{input,cancel}={}){return new Promise(done=>{const o=document.createElement('div');o.className='ov';
+  o.innerHTML=`<div class="sheet" role="dialog" aria-modal="true"><div class="ic">${input?'🔐':cancel?'❓':'ℹ️'}</div><p></p>${input?'<input type="password" inputmode="numeric" autocomplete="off">':''}<div class="acts">${cancel?'<button class="ghost">✕</button>':''}<button class="yes">OK</button></div></div>`;
+  o.querySelector('p').textContent=msg;const i=o.querySelector('input'),end=v=>{o.remove();done(v)};
+  o.querySelector('.yes').onclick=()=>end(i?i.value:true);if(cancel)o.querySelector('.ghost').onclick=()=>end(null);
+  if(i)i.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();end(i.value)}};
+  document.body.appendChild(o);(i||o.querySelector('.yes')).focus()})}
+const ask=m=>ui(m,{cancel:1});
+async function askPin(){if(!pin)pin=await ui(t('pin'),{input:1,cancel:1})||'';return pin}
+async function askSum(){if(!spin)spin=await ui(t('spin'),{input:1,cancel:1})||'';return spin}
+const NAMES={'SGH-03':'Lakshan','GTX-09':'Chathuranga','GTS-30':'Madushan','TFH-23':'Advin','SGH-05':'Chamara','GTH-174':'Lahiru'};
+function welcome(){const n=NAMES[luser]||luser,h=new Date().getHours();
+  $('hero').innerHTML=`<div class="ava">${esc(n.charAt(0))}</div><div class="hi">${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}</div><div class="who">${esc(n)}</div><span class="chip">🪪 ${esc(luser)}</span><span class="chip">📅 ${new Date().toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span>`}
+function mark(id){for(const b of document.querySelectorAll('nav button'))b.classList.toggle('on',b.id==id);$('hero').hidden=id!='bHome'}
 // permanent random id for this phone (getRandomValues also works over plain http)
 let dev='';try{dev=localStorage.getItem('device')||''}catch(e){}
 if(!dev){dev=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');try{localStorage.setItem('device',dev)}catch(e){}}
@@ -136,16 +169,16 @@ async function api(u,body){
   try{const r=await fetch(u,{method:body?'POST':'GET',headers:{'X-Pin':own,'X-User':luser,'X-Device':dev},body:body&&JSON.stringify(body)});
     const j=await r.json();if(r.ok)return j;
     if(r.status==403){if(sum)spin='';else pin=''}
-    if(r.status==423)$('out').innerHTML='';alert(r.status==403?t('badpin'):r.status==429||r.status==423?j.error:r.status==500?t('saveFail'):j.error)}
-  catch(e){alert(t('net'))}
+    if(r.status==423)$('out').innerHTML='';ui(r.status==403?t('badpin'):r.status==429||r.status==423?j.error:r.status==500?t('saveFail'):j.error)}
+  catch(e){ui(t('net'))}
 }
-function home(){spin='';$('s').hidden=false;$('out').innerHTML='';$('no').value='';$('tool').value='';$('no').focus()}
+function home(){mark('bHome');spin='';$('s').hidden=false;$('out').innerHTML='';$('no').value='';$('tool').value='';$('no').focus()}
 const info=r=>`<b>${esc(r.item=='(නම ටයිප් කර නැත)'?t('noname'):r.item)}</b><small>${esc(r.date)}${r.page?' · '+t('page')+' '+esc(r.page):''}${r.code?' · '+t('code')+' '+esc(r.code):''}${r.sup?' · '+esc(r.sup):''}</small>`;
 async function find(){
   const no=$('no').value=fmtNo($('no').value);if(!no)return;
   const j=await api('/api/items?no='+encodeURIComponent(no));if(!j)return;list=j;
   if(!j.length){$('out').innerHTML=`<p><b>${esc(no.toUpperCase())}</b> — ${t('empty')}</p>`;return}
-  let h=`<p><b>${esc(j[0].no)}</b></p>`;
+  let h=`<p><b>${esc(fmtNo(j[0].no))}</b></p>`;
   for(const k in names){const a=j.filter(r=>r.kind==k);h+=`<h2 class="${k}">${names[k]} (${a.reduce((n,r)=>n+r.left,0)})</h2>`;
     h+=a.map(r=>`<label class="c ${k}"><input type="checkbox" value="${r.key}"><div>${info(r)}</div>${r.left>1?`<input type="number" id="q${r.key}" min="1" max="${r.left}" value="${r.left}">`:'<span class="n">× 1</span>'}</label>`).join('')||`<small>${t('none')}</small>`}
   $('out').innerHTML=h+'<p><button onclick="save()">'+t('save')+'</button></p>';
@@ -154,22 +187,22 @@ async function save(){
   const items={};
   for(const c of document.querySelectorAll('#out input:checked')){
     const r=list.find(x=>x.key==c.value),q=$('q'+r.key),n=q?Number(q.value):1;
-    if(!Number.isInteger(n)||n<1||n>r.left)return alert(t('qty')+r.item);
+    if(!Number.isInteger(n)||n<1||n>r.left)return ui(t('qty')+r.item);
     items[r.key]=n}
-  if(!Object.keys(items).length)return alert(t('tick'));
-  if(!confirm(t('sure'))||!askPin())return;
+  if(!Object.keys(items).length)return ui(t('tick'));
+  if(!await ask(t('sure'))||!await askPin())return;
   if(await api('/api/return',{items})){$('done').hidden=false;setTimeout(()=>$('done').hidden=true,1200);find()}
 }
 async function findTool(){
   const name=$('tool').value.trim();if(name.length<2)return;
   const j=await api('/api/tool?name='+encodeURIComponent(name));if(!j)return;
   $('out').innerHTML=j.length?Object.keys(names).map(k=>{const a=j.filter(r=>r.kind==k);return a.length?`<h2 class="${k}">${names[k]} (${a.reduce((n,r)=>n+r.left,0)})</h2>`+
-    a.map(r=>`<div class="c ${k}" role="button" tabindex="0" data-no="${esc(r.no)}"><div><b>${esc(r.no)}</b><br>${info(r)}</div><span class="n">× ${r.left}</span></div>`).join(''):''}).join(''):`<p>${t('noTool')}</p>`;
+    a.map(r=>`<div class="c ${k}" role="button" tabindex="0" data-no="${esc(r.no)}"><div><b>${esc(fmtNo(r.no))}</b><br>${info(r)}</div><span class="n">× ${r.left}</span></div>`).join(''):''}).join(''):`<p>${t('noTool')}</p>`;
   for(const c of document.querySelectorAll('#out [data-no]')){c.onclick=()=>{$('no').value=c.dataset.no;find()};c.onkeydown=e=>{if(e.key=='Enter')c.click()}}
 }
 let recs=[];
 async function summary(){
-  if(!askSum())return;const j=await api('/api/summary');if(!j)return;recs=j;$('s').hidden=true;
+  if(!await askSum())return;const j=await api('/api/summary');if(!j)return;mark('bSum');recs=j;$('s').hidden=true;
   const d=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Colombo'});
   $('out').innerHTML=`<p><input type="search" id="q" value="${esc(q)}" placeholder="${t('find2')}" autocomplete="off" oninput="q=this.value;show()" onchange="q=this.value=fmtNo(this.value)"></p><p>${t('day')} <input type="date" id="d" value="${d}" onchange="show()"> <button onclick="$('d').value='';show()">${t('all')}</button> <button onclick="dl()">${t('dl')}</button></p><p><button onclick="cut()">${t('cut')}</button> <label><input type="checkbox" id="old" onchange="show()"> ${t('old')}</label></p><div id="l"></div>`;show();
 }
@@ -179,37 +212,37 @@ const match=x=>{const k=key(q);return /^[A-Z]+[0-9]+$/.test(k)?key(x.no)==k:key(
 const shown=()=>recs.filter(x=>(key(q)?match(x):x.time.startsWith($('d').value))&&($('old').checked||!x.cut));
 async function cut(){
   const ids=shown().filter(x=>!x.cut).map(x=>x.id);
-  if(!ids.length)return alert(t('nocut'));
-  if(confirm(T[lang].cutq(ids.length))&&await api('/api/cut',{ids}))summary();
+  if(!ids.length)return ui(t('nocut'));
+  if(await ask(T[lang].cutq(ids.length))&&await api('/api/cut',{ids}))summary();
 }
 function show(){
   const a=shown();
   $('l').innerHTML=key(q)&&!a.length?`<p>${t('noresult')}</p>`:Object.keys(names).map(k=>{const b=a.filter(x=>x.kind==k);
-    return `<h2 class="${k}">${names[k]} (${b.reduce((n,x)=>n+x.back,0)})</h2>`+b.map(x=>`<div class="c ${k}"><div><b>${esc(x.no)}</b> × ${x.back}<br>${info(x)}<small>${t('row')} ${x.row} · ${t('got')} ${x.time}</small></div><button onclick="undo('${x.id}')">${t('undo')}</button></div>`).join('')}).join('');
+    return `<h2 class="${k}">${names[k]} (${b.reduce((n,x)=>n+x.back,0)})</h2>`+b.map(x=>`<div class="c ${k}"><div><b>${esc(fmtNo(x.no))}</b> × ${x.back}<br>${info(x)}<small>${t('row')} ${x.row} · ${t('got')} ${x.time}</small></div><button onclick="undo('${x.id}')">${t('undo')}</button></div>`).join('')}).join('');
 }
-async function undo(id){if(confirm(t('undoq'))&&await api('/api/undo',{id}))summary()}
+async function undo(id){if(await ask(t('undoq'))&&await api('/api/undo',{id}))summary()}
 // The CSV is built from the same list that gets marked, so a save made meanwhile is never hidden
 async function dl(){
-  if(!askSum())return;const j=await api('/api/summary');if(!j)return;
+  if(!await askSum())return;const j=await api('/api/summary');if(!j)return;
   const a=j.filter(x=>!x.cut).reverse();
-  if(!a.length)return alert(t('nodl'));
+  if(!a.length)return ui(t('nodl'));
   const keys=['time','kind','no','item','back','date','page','code','sup','row'];
   const cell=v=>{let s=String(v??'');if(typeof v=='string'&&/^[=+\-@]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
   const csv='\ufeff'+[keys,...a.map(x=>keys.map(k=>x[k]))].map(r=>r.map(cell).join(',')+'\r\n').join('');
   const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));l.download='returned.csv';l.click();
   setTimeout(async()=>{
-    if(confirm(T[lang].dlq(a.length))&&await api('/api/cut',{ids:a.map(x=>x.id)}))summary();
+    if(await ask(T[lang].dlq(a.length))&&await api('/api/cut',{ids:a.map(x=>x.id)}))summary();
   },1000);
 }
 // ---- admin panel ----
 let tab='pending';
-async function adminPanel(){spin='';if(askSum())await adminTab('pending')}
+async function adminPanel(){spin='';if(await askSum())await adminTab('pending')}
 async function adminSend(what,value,question){
-  if(question&&!confirm(question))return;
+  if(question&&!await ask(question))return;
   if(await api('/api/admin/'+what,{value})){if(what=='pin')spin=value;adminTab(tab)}
 }
 async function download(what,name){
-  const r=await fetch('/api/admin/'+what,{headers:{'X-Pin':spin,'X-User':luser,'X-Device':dev}});if(!r.ok)return alert(t('net'));
+  const r=await fetch('/api/admin/'+what,{headers:{'X-Pin':spin,'X-User':luser,'X-Device':dev}});if(!r.ok)return ui(t('net'));
   const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download=name;a.click();
 }
 async function adminTab(k){
@@ -222,7 +255,7 @@ async function adminTab(k){
     const g={};for(const r of j)(g[key(r.no)]??=[]).push(r);
     const days=d=>Math.max(0,Math.floor((Date.now()-Date.parse(d))/864e5)||0);
     h+=`<p>${t('people')}: ${Object.keys(g).length} | ${t('items')}: ${j.reduce((n,r)=>n+r.left,0)}</p>`+Object.values(g).map(a=>{const d=days(a[0].date);
-      return card(`<b>${esc(a[0].no)}</b><small class="${d>30?'late':''}">${t('oldest')}: ${d}</small>`,`<span class="n">× ${a.reduce((n,r)=>n+r.left,0)}</span>`+btn('open',a[0].no,t('find')))}).join('');
+      return card(`<b>${esc(fmtNo(a[0].no))}</b><small class="${d>30?'late':''}">${t('oldest')}: ${d}</small>`,`<span class="n">× ${a.reduce((n,r)=>n+r.left,0)}</span>`+btn('open',a[0].no,t('find')))}).join('');
   }else if(k=='staff'){
     h+=`<p><input id="newNo" placeholder="ABC-12" autocomplete="off"> <button data-a="add">${t('add')}</button></p>`+j.map(x=>card(`<b>${esc(x.no)}</b><small>${x.count?'● '+t('reg')+(x.admin?' ('+x.count+')':''):'○ '+t('notreg')}</small>${x.last?`<small>${t('last')}: ${esc(x.last)}</small>`:''}`,
       ((x.admin?x.count>1:x.count)?btn('reset',x.no,t(x.admin?'resetOther':'reset')):'')+(x.admin?'':btn('remove',x.no,t('remove'))))).join('');
@@ -251,7 +284,7 @@ $('login').onsubmit=async e=>{e.preventDefault();
   if(!no||!pw){$('err').textContent=t('need');return}
   $('bLogin').disabled=true;
   try{const r=await fetch('/api/login',{method:'POST',headers:{'X-Pin':pw,'X-User':no,'X-Device':dev}});
-    if(r.ok){$('menuBtn').hidden=!((await r.json()).admin&&no=='SGH-03');lpw=pw;luser=no;$('pw').value='';$('login').hidden=true;$('app').hidden=false;home()}
+    if(r.ok){$('menuBtn').hidden=!((await r.json()).admin&&no=='SGH-03');lpw=pw;luser=no;welcome();$('pw').value='';$('login').hidden=true;$('app').hidden=false;home()}
     else $('err').textContent=t(r.status==403?'badpw':r.status==401?'denied':r.status==409?((await r.json()).error=='phone'?'phonelock':'devicelock'):'net')}
   catch(x){$('err').textContent=t('net')}
   $('bLogin').disabled=false};
